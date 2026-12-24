@@ -207,9 +207,10 @@ int main(int argc,char **argv){
                 else if(mode==1&&editing)report("Editing in Live. Game Mode retained. AirPods output released.");
                 else if(mode==1)report("Playing. Game Mode signal on. Verify Bluetooth timing separately.");
                 else if(mode<0)report("Playing. Requested Game Mode, signal unavailable.");
+                else report("Playing. Requested Game Mode.");
             }
             break;
-        case FAILED:break;
+        case FAILED:report("Game Mode unavailable. Waiting for the next playback.");break;
         }
         wait_for_change(q,fd,editing?400:desired?250:8000);
     }

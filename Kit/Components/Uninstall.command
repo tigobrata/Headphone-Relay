@@ -1,6 +1,6 @@
 #!/bin/zsh -f
 # Live AirPods uninstaller (0.2.0-0.3.0 installs, parked or running). Double-click (no arguments). Safe to run again.
-# All checks run before any change. Order: Game Mode add-on Undo, Power off, --remove-output, move files aside.
+# All checks run before any change. Order: Game Mode helper Undo, Power off, --remove-output, move files aside.
 # Saved Before-* folders and unrelated files are never touched.
 emulate -L zsh
 set -eu
@@ -9,7 +9,7 @@ export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 umask 077
 recording="$HOME/Library/Application Support/Live AirPods/recording-mode"
 if [[ -e "$recording" || -L "$recording" ]]; then
-    print -ru2 -- 'Choose Finish recording in Headphone Relay first.'
+    print -ru2 -- 'Finish recording and choose Restore in Headphone Relay first.'
     exit 2
 fi
 err(){ print -ru2 -- "$1"; exit "${2:-2}"; }
@@ -125,7 +125,7 @@ needundo=0
 if addon; then
     needundo=1
     [[ -f $undo && ! -L $undo ]] ||
-        err 'The Game Mode add-on may be installed, but its Undo.command is missing from this kit. Extract the full kit, then run Uninstall again. Nothing was removed.'
+        err 'The Game Mode helper may be installed, but its Undo.command is missing from this kit. Extract the full kit, then run Uninstall again. Nothing was removed.'
 fi
 rc=0
 "$srcexe" --check-removal || rc=$?
@@ -140,9 +140,9 @@ esac
 trap 'err "Interrupted. Run Uninstall again to finish." 1' INT TERM HUP
 if (( needundo )); then
     /bin/zsh -f "$undo" ||
-        err 'The Game Mode add-on was not fully undone (see above). Live AirPods itself was not changed. Run Uninstall again to retry.' 1
+        err 'The Game Mode helper was not fully undone (see above). Live AirPods itself was not changed. Run Uninstall again to retry.' 1
     addongone ||
-        err 'The Game Mode add-on is still loaded or has a login item. Live AirPods itself was not changed. Run its Undo.command, then Uninstall again.' 1
+        err 'The Game Mode helper is still loaded or has a login item. Live AirPods itself was not changed. Run its Undo.command, then Uninstall again.' 1
 fi
 if (( $#paused )); then
     addongone || err 'A helper still has a login item. Run Uninstall again.' 1
@@ -180,7 +180,7 @@ trap - INT TERM HUP
 
 if (( base )); then print -r -- "Live AirPods has been removed. The removed app and login item were moved to $bk"
 else print 'Live AirPods is already removed.'; fi
-if (( needundo )); then print 'The Game Mode add-on was undone first.'; fi
+if (( needundo )); then print 'The Game Mode helper was undone first.'; fi
 if (( ! rmout )); then print 'The audio output was left in place: BlackHole is missing or the device is not one Live AirPods created.'; fi
 if here "$dir"; then print 'Saved versions and other files in ~/Library/Application Support/Live AirPods were kept.'; fi
 print 'BlackHole, Live and their preferences were left alone.'

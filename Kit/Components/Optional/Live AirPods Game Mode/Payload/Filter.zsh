@@ -78,7 +78,7 @@ if [[ $1 == remove ]]; then
     print 'The filter is removed. Revoke its Accessibility access in System Settings.'
     exit 0
 fi
-[[ -d "$dir" && -O "$dir" && -f "$dir/original" ]] || fail 'Enable the Live AirPods Game Mode add-on first.'
+[[ -d "$dir" && -O "$dir" && -f "$dir/original" ]] || fail 'Finish setup in Headphone Relay first.'
 /bin/launchctl print "$domain/local.live-airpods-game-mode" >/dev/null || fail 'The Game Mode observer is unavailable.'
 print -r -- '@BANNER@  Live Banner Filter.app/Contents/MacOS/BannerGuard' | /usr/bin/shasum -a 256 -c - >/dev/null || fail 'Unexpected filter executable.'
 /usr/bin/codesign --verify --strict 'Live Banner Filter.app'

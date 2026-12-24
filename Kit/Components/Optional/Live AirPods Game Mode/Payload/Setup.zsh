@@ -4,10 +4,11 @@ set -eu
 setopt pipefail
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 umask 077
-cd "${0:A:h}"
+payload=${0:A:h}
+cd "$payload"
 die(){ print -u2 -r -- "$*"; exit 1; }
 [[ $EUID -ne 0 ]] || die 'Run as the signed-in user. macOS will request approval only for the two settings.'
-[[ $# == 1 && ( $1 == enable || $1 == undo || $1 == check ) ]] || die 'Use Enable.command or Undo.command.'
+[[ $# == 1 && ( $1 == enable || $1 == undo || $1 == check ) ]] || die 'Choose Set Up in Headphone Relay, or Settings → Maintenance → Reset setup.'
 action=$1
 label=local.live-airpods-game-mode
 domain=gui/$(/usr/bin/id -u)
@@ -23,13 +24,16 @@ app="Live Session.app"
 exe="$dir/Watcher"
 bundle="$dir/$app"
 launch="$dir/Launch.plist"
+# Sibling base-monitor check. Only used from the kit layout, never from the Recovery copy.
+power=${payload:h:h:h}/Power.command
+parkedText='Live AirPods installation verified. Login start: off. Monitor: stopped.'
 shown(){ /bin/launchctl print "$service" >/dev/null 2>&1; }
 running(){ /bin/launchctl print "$service" 2>/dev/null | /usr/bin/grep -E '^[[:space:]]*state = running$' >/dev/null; }
 digest(){ /usr/bin/shasum -a 256 | /usr/bin/awk '{print $1}'; }
 policyText=$(<Policy.sh)
 authText=$(<auth.applescript)
 [[ "$(print -r -- "$policyText" | digest)" == 'e0d7064d7373bdb90c6183b720545eaaa23c407eeeb02970b9c0d92cea8f654f' && "$(print -r -- "$authText" | digest)" == '@AUTH@' ]] ||
-    die 'Setup files have changed. Use the original kit.'
+    die 'Setup files have changed. Reinstall Headphone Relay, then choose Set Up.'
 prefs(){ /bin/sh -c "$policyText" game-prefs read; }
 change(){
     local before after
@@ -96,59 +100,93 @@ if [[ $action == undo ]]; then
     fi
     readReceipt
     /bin/zsh -f ./Filter.zsh remove || die 'Check the remaining banner filter.'
-    stopAddon || die 'Could not stop the add-on. The original settings receipt is safe. Run Undo again.'
+    stopAddon || die 'Could not stop Game Mode. The original settings receipt is safe. Choose Settings → Maintenance → Reset setup again.'
     if [[ "$first $second" == 'false false' ]]; then
         # This account never changed either global key. A different user may
         # since have restored theirs. Leave the current Mac settings alone.
-        retire || die 'The add-on is stopped. Some inactive local files remain.'
+        retire || die 'Game Mode is stopped. Some inactive local files remain.'
         print 'Removed the local helper. This account did not change Game Mode preferences.'
         exit 0
     fi
-    change undo || die 'Add-on stopped. Restoration incomplete. Keep this folder and run Undo again to finish restoring the two preferences.'
+    change undo || die 'Game Mode stopped, but the two preferences are not restored yet. Choose Settings → Maintenance → Reset setup again to finish.'
     retire || die 'System preferences restored. Some inactive local files remain.'
-    print 'The Game Mode add-on is off. Both original settings were restored. Live AirPods and Ableton were left alone.'
+    print 'The Game Mode helper is off. Both original settings were restored. Live AirPods and Ableton were left alone.'
     exit 0
 fi
-[[ "$(/usr/sbin/sysctl -n hw.optional.arm64)" == 1 ]] || die 'This add-on needs Apple silicon.'
+# The base monitor is either loaded (as before) or verified as turned off by Headphone Relay:
+# Power.command check must report exactly a parked login item and a stopped monitor.
+baseReady(){
+    local out
+    if /bin/launchctl print "$domain/local.live-airpods-stereo" >/dev/null 2>&1; then return 0; fi
+    [[ ${payload:t} == Payload && ${payload:h:t} == 'Live AirPods Game Mode' && ${payload:h:h:t} == Optional &&
+       ${payload:h:h:h:t} == Components && -f "$power" && ! -L "$power" ]] || return 1
+    out=$(/bin/zsh -f "$power" check </dev/null) || return 1
+    [[ "$out" == "$parkedText" ]]
+}
+disclose(){
+    print 'Requires Live audio through the monitor and stereo AirPods as the current Mac output.'
+    print 'This allows other games across the Mac to use Game Mode without full screen or focus until Reset setup.'
+    print 'Game Mode can reduce resources for background tasks. It can also display an Apple notification.'
+}
+[[ "$(/usr/sbin/sysctl -n hw.optional.arm64)" == 1 ]] || die 'Headphone Relay needs Apple silicon.'
 osversion=$(/usr/bin/sw_vers -productVersion)
 (( ${osversion%%.*} >= 15 )) || die 'macOS 15 or later is required.'
-[[ -x Watcher && -x "$app/Contents/MacOS/Session" ]] || die 'Extract the complete folder first.'
+[[ -x Watcher && -x "$app/Contents/MacOS/Session" ]] || die 'The Game Mode files in this copy of Headphone Relay are incomplete. Reinstall it, then choose Set Up.'
 print -r -- '@WATCHER@  Watcher' | /usr/bin/shasum -a 256 -c - >/dev/null || die 'Unexpected Game Mode payload.'
 print -r -- '@SESSION@  Live Session.app/Contents/MacOS/Session' | /usr/bin/shasum -a 256 -c - >/dev/null || die 'Unexpected Game Mode payload.'
 /usr/bin/codesign --verify --strict Watcher
 /usr/bin/codesign --verify --strict "$app"
-[[ -x "$base/Contents/MacOS/LiveAirPods" && "$(/usr/bin/plutil -extract CFBundleShortVersionString raw "$base/Contents/Info.plist")" == (0.2.[012]|0.3.0) ]] ||
-    die 'Set up the audio monitor first. This add-on observes its playback.'
-/bin/launchctl print "$domain/local.live-airpods-stereo" >/dev/null 2>&1 || die 'The Live AirPods login monitor is unavailable.'
+[[ -x "$base/Contents/MacOS/LiveAirPods" && "$(/usr/bin/plutil -extract CFBundleShortVersionString raw "$base/Contents/Info.plist")" == (0.2.[012]|0.3.0|0.3.2) ]] ||
+    die 'Choose Set Up in Headphone Relay first. Game Mode observes the audio monitor.'
+baseReady || die 'The Live AirPods monitor is neither running nor verified as off. Nothing was changed. Choose Set Up in Headphone Relay.'
 savedOnly=0
 if [[ -d "$dir" && -O "$dir" && ! -e "$agent" && ! -e "$orig" ]] && ! shown; then
     savedOnly=1
     for f in "$dir"/*(DN); do
         [[ "${f:t}" == Before-* && -d "$f" && ! -L "$f" && -O "$f" ]] ||
           [[ "${f:t}" == .DS_Store && -f "$f" && ! -L "$f" && -O "$f" ]] ||
-          die 'An incomplete Game Mode installation exists. Use Remove Game Mode first.'
+          die 'Unrecognized files are in the Live AirPods Game Mode folder. Nothing was changed. Move them aside, then choose Set Up.'
     done
 fi
 if [[ ( -e "$dir" && $savedOnly == 0 ) || -e "$agent" ]] || shown; then
     readReceipt
-    if running && [[ "$(prefs)" == 'false false' ]]; then
+    running || die 'Game Mode is set up, but its observer is not running. Choose Settings → Maintenance → Reset setup, then Set Up.'
+    now=$(prefs) || die 'Could not read the two Game Mode preferences safely. Nothing was changed.'
+    if [[ "$now" == 'false false' ]]; then
         print 'Already enabled. The original settings receipt was preserved.'
         exit 0
     fi
-    die 'An incomplete or changed installation exists. Use Undo.command before enabling again.'
+    # Retry only when both keys safely equal the recorded originals (for example, another
+    # account restored them). Anything else is a foreign change and is left alone.
+    [[ "$now" == "$first $second" ]] ||
+        die 'The two Game Mode preferences were changed outside setup and were left alone. Choose Settings → Maintenance → Reset setup.'
+    disclose
+    if [[ $action == check ]]; then
+        print 'Preflight passed. Set Up will ask once to allow Game Mode again. No changes were made.'
+        exit 0
+    fi
+    # Same guarded authorization as a first setup. The receipt is read, never rewritten.
+    if ! change enable; then
+        if [[ "$(prefs)" == "$now" ]]; then
+            die 'Canceled or unavailable. Game Mode is not enabled and the two settings are unchanged. Choose Set Up to try again.'
+        fi
+        die 'Settings changed during setup and were left alone. Choose Settings → Maintenance → Reset setup.'
+    fi
+    readReceipt
+    running || die 'The two settings allow Game Mode, but its observer stopped. Choose Settings → Maintenance → Reset setup, then Set Up.'
+    print 'Game Mode is enabled again. The original settings receipt was preserved.'
+    exit 0
 fi
 prior=$(prefs) || die 'Could not read the two Game Mode preferences safely.'
 read -r first second <<<"$prior"
-print 'Requires Live audio through the monitor and stereo AirPods as the current Mac output.'
-print 'This allows other games across the Mac to use Game Mode without full screen or focus until Undo.'
-print 'Game Mode can reduce resources for background tasks. It can also display an Apple notification.'
+disclose
 if [[ $action == check ]]; then
     print 'Preflight passed. No changes were made.'
     ./Watcher --mode
     ./Watcher --check
     exit 0
 fi
-[[ -d "$agents" && -d "$support" ]] || die 'Missing login folders. Check Live AirPods first.'
+[[ -d "$agents" && -d "$support" ]] || die 'Missing login folders. Choose Set Up in Headphone Relay first.'
 stage=$(/usr/bin/mktemp -d "$support/.live-airpods-stage.XXXXXXXX")
 trap 'if [[ -n "$stage" && -d "$stage" ]]; then /bin/mv "$stage" "$(/usr/bin/getconf DARWIN_USER_TEMP_DIR)" 2>/dev/null || true; fi' EXIT
 /bin/mkdir -m 700 -p "$stage/Recovery/Payload"
@@ -179,16 +217,16 @@ if (( savedOnly )); then
     /bin/mv -n "$dir" "$saved/Game Mode" || die 'Could not preserve saved versions.'
     print -r -- "Kept the earlier backups in $saved."
 fi
-[[ ! -e "$dir" && ! -L "$dir" ]] || die 'Another setup started. Please check the installation.'
+[[ ! -e "$dir" && ! -L "$dir" ]] || die 'Another setup started. Nothing was changed. Wait for it to finish, then choose Set Up.'
 /bin/mv "$stage" "$dir"
 stage=''
 readReceipt
 if ! change enable; then
     if [[ "$(prefs)" == "$prior" ]]; then
-        retire || die 'Canceled. No login task was created. Run Undo to remove the inactive files.'
-        die 'Canceled or unavailable. No login task was added and the two settings are unchanged.'
+        retire || die 'Canceled. Game Mode is not enabled and no login task was created. Choose Settings → Maintenance → Reset setup to remove the inactive files.'
+        die 'Canceled or unavailable. Game Mode is not enabled, no login task was added and the two settings are unchanged. Choose Set Up to try again.'
     fi
-    die 'Settings changed during setup. No login task was created. Run Undo.command to review and restore.'
+    die 'Settings changed during setup. No login task was created. Choose Settings → Maintenance → Reset setup to review and restore.'
 fi
 startAddon(){
     [[ ! -e "$agent" && ! -L "$agent" ]] || return 1
@@ -200,8 +238,8 @@ startAddon(){
 }
 if ! startAddon; then
     readReceipt
-    stopAddon && change undo && retire || die 'Setup did not finish. Run Undo.command to finish restoration.'
-    die 'Could not start the observer. The two settings have been restored.'
+    stopAddon && change undo && retire || die 'Setup did not finish and Game Mode is not enabled. Choose Settings → Maintenance → Reset setup to finish restoring.'
+    die 'Could not start the Game Mode observer. The two settings were restored. Choose Set Up to try again.'
 fi
-print 'Enabled at login. Play in Live with stereo AirPods selected. Open Check Latency.command to verify.'
-print 'Keep the folder for Undo.command. It restores the original two preferences.'
+print 'Game Mode is enabled and starts at login. Play in Live with stereo AirPods selected.'
+print 'Settings → Maintenance → Reset setup restores the original two preferences.'

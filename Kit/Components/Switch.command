@@ -1,13 +1,6 @@
 #!/bin/zsh -f
-# One persistent per-user On/Off switch. Usage: Switch.command on|off|check
-# off:   Power.command off, then launchctl disable + bootout of the receipt-verified Game Mode observer and banner
-#        filter login jobs, so they also stay inactive after login. Their files, signatures, privacy approvals and
-#        the two Game Mode preferences stay as they are. Only jobs this switch changed are recorded.
-# on:    Power.command on, then enable + bootstrap only the jobs recorded by off. No admin prompt, no reinstall.
-# check: read-only. After preflight, prints the state.
-# Every mode prints one word on stdout: on, off or unknown. Messages go to stderr.
-# Exit 0 done, 1 incomplete (run again), 2 refused or unknown (nothing changed), 3 recording in progress.
-# Full Restore/Uninstall stays in Manage.command and Uninstall.command.
+# One lifecycle lock for setup, retry, On and Off. Only setup can request
+# administrator consent. Check is read-only. Exit 4 requires setup.
 emulate -L zsh
 set -eu
 setopt pipefail
@@ -17,8 +10,8 @@ say(){ print -ru2 -- "$1"; }
 err(){ say "$1"; print -r -- unknown; exit "${2:-2}"; }
 recording="$HOME/Library/Application Support/Live AirPods/recording-mode"
 recorded(){ [[ -e $recording || -L $recording ]]; }
-if recorded; then err 'Choose Finish recording in Headphone Relay first.' 3; fi
-[[ $# == 1 && ( $1 == on || $1 == off || $1 == check ) ]] || err 'Usage: Switch.command on|off|check'
+if recorded; then err 'Finish recording and choose Restore in Headphone Relay first.' 3; fi
+[[ $# == 1 && ( $1 == on || $1 == off || $1 == setup || $1 == check ) ]] || err 'Usage: Switch.command setup|on|off|check'
 mode=$1
 [[ $EUID != 0 && $UID == $EUID ]] || err 'Run as the signed-in user. Nothing was changed.'
 [[ $HOME == /?* && $HOME != */ && $HOME != *$'\n'* && $HOME != *\\* && -d $HOME && -O $HOME ]] ||
@@ -37,6 +30,8 @@ agent=$agents/$label.plist
 parked=$dir/Paused.plist
 exe="$dir/Live AirPods.app/Contents/MacOS/LiveAirPods"
 gm="$support/Live AirPods Game Mode"
+automation="$kit/Optional/Live AirPods Game Mode"
+observer=local.live-airpods-game-mode
 watcher=$gm/Watcher
 session="$gm/Live Session.app"
 filter="$gm/Live Banner Filter.app"
@@ -71,7 +66,7 @@ verified(){
     folder "$gm" && plain "$a" && [[ "$(plist Label "$a")" == "$1" && "$(plist ProgramArguments.0 "$a")" == "$(prog "$1")" ]] || return 1
     if [[ $1 == local.live-airpods-game-mode ]]; then
         plain "$gm/Launch.plist" && plain "$gm/original" && plain "$gm/receipts" && plain "$watcher" && [[ -x $watcher ]] &&
-            folder "$session" && /usr/bin/cmp -s "$gm/Launch.plist" "$a" &&
+            folder "$session" && [[ "$(plist ProgramArguments.1 "$a")" == "$session" ]] && /usr/bin/cmp -s "$gm/Launch.plist" "$a" &&
             (cd "$gm" && /usr/bin/shasum -a 256 original Launch.plist) | /usr/bin/cmp -s - "$gm/receipts" &&
             /usr/bin/codesign --verify --strict "$watcher" 2>/dev/null &&
             /usr/bin/codesign --verify --strict "$session" 2>/dev/null || return 1
@@ -134,7 +129,27 @@ monitor(){
         print off
     fi
 }
-# Sets now=on|off|unknown. Read-only.
+platform(){
+    local v
+    v=$(/usr/bin/sw_vers -productVersion) || return 1
+    [[ ${v%%.*} == <-> && ${v%%.*} -ge 15 && "$(/usr/sbin/sysctl -n hw.optional.arm64 2>/dev/null)" == 1 ]]
+}
+configured(){
+    [[ "$(plist CFBundleShortVersionString "$dir/Live AirPods.app/Contents/Info.plist")" == 0.3.2 ]] &&
+    (( ${installed[(Ie)$observer]} )) && platform &&
+    [[ "$(/bin/sh "$automation/Payload/Policy.sh" read 2>/dev/null)" == 'false false' ]]
+}
+alive(){
+    local file=${tmp}live-audio-gm.state pid now
+    ! isdisabled "$observer" && [[ "$(field "$observer" state)" == running ]] || return 1
+    pid=$(field "$observer" pid) || return 1
+    [[ $pid == <-> && $pid -gt 1 ]] && plain "$file" && [[ "$(/usr/bin/stat -f %z "$file")" -lt 512 ]] || return 1
+    now=$(/bin/date +%s) || return 1
+    /usr/bin/awk -v pid="$pid" -v now="$now" 'NR==1 && $1==pid && $2~/^[0-9]+$/ && now>=$2 && now-$2<=22 && NF>2 && $3!="Stopped." {ok=1} END{exit !(ok && NR==1)}' "$file"
+}
+# On means the observer can request Game Mode. Only the live signal
+# indicates that macOS has actually engaged it.
+
 current(){
     local m l
     now=unknown
@@ -144,25 +159,19 @@ current(){
     survey || return 0
     m=$(monitor)
     if [[ $m == on ]] && ! here "$mark"; then
-        now=on
+        if configured && alive; then now=on; else now=setup; fi
     elif [[ $m == off ]]; then
+        if here "$dir/auto-recording"; then return 0; fi
         for l in $gmlabels; do if loaded "$l"; then return 0; fi; done
         for l in $installed; do if ! isdisabled "$l"; then return 0; fi; done
-        now=off
+        if configured && (( ${paused[(Ie)$observer]} )); then now=off; else now=setup; fi
     fi
 }
-finish(){
-    current
-    print -r -- "$now"
-    if [[ $now == "$mode" ]]; then exit 0; fi
-    say "$1"
-    exit 1
-}
-
 if [[ $mode == check ]]; then
     current
     print -r -- "$now"
     if [[ $now == unknown ]]; then exit 2; fi
+    if [[ $now == setup ]]; then exit 4; fi
     exit 0
 fi
 
@@ -171,12 +180,14 @@ fi
 zmodload zsh/system || err 'File locking is unavailable. Nothing was changed.'
 if here "$lock"; then plain "$lock" || err 'An unrecognized lock file is in the temporary folder. Nothing was changed.'; else : >>"$lock"; fi
 zsystem flock -t 1 "$lock" 2>/dev/null || err 'Another Live AirPods task is running. Wait for it to finish, then try again. Nothing was changed.'
-if recorded; then err 'Choose Finish recording in Headphone Relay first.' 3; fi
+if recorded; then err 'Finish recording and choose Restore in Headphone Relay first.' 3; fi
 paths || err 'A linked or unexpected Live AirPods folder needs manual review. Nothing was changed.'
 readmark || err 'The switch record is unrecognized. Nothing was changed. See Settings → Maintenance.'
 survey || err 'Nothing was changed.'
 
-if [[ $mode == off ]]; then
+pause_all(){
+    local l rc=0 want=()
+    readmark && survey || return 1
     trap 'err "Interrupted. Run Off again to finish." 1' INT TERM HUP
     rc=0
     /bin/zsh -f "$power" off >&2 || rc=$?
@@ -195,31 +206,64 @@ if [[ $mode == off ]]; then
         gone "$l" || err "The monitor is off. $l is still stopping and will not start at login. Run Off again." 1
     done
     trap - INT TERM HUP
-    say 'Headphone Relay is off and stays off after login. Files, approvals and Game Mode preferences were left in place.'
-    finish 'Off did not reach a verified off state. Run Off again.'
+    return 0
+}
+if [[ $mode == off ]]; then
+    pause_all || err 'Review the installed helpers before retrying Off.' 1
+    ! here "$dir/auto-recording" || err 'The direct route still needs recovery. Check Settings → Maintenance.' 1
+    say 'Headphone Relay is off and stays off after login. Setup approvals and Game Mode preferences are saved.'
+    current
+    if [[ $now == off || $now == setup && "$(monitor)" == off ]]; then print off; exit 0; fi
+    err 'Off could not be verified. Run Off again.' 1
 fi
 
-trap 'err "Interrupted. Run On again to finish." 1' INT TERM HUP
-rc=0
-/bin/zsh -f "$power" on >&2 || rc=$?
-if (( rc )); then err 'The monitor did not turn on (see above). Paused Game Mode jobs stay paused.' $rc; fi
-left=($paused)
+platform || err 'Automatic Game Mode requires an Apple silicon Mac with macOS 15 or later. Live itself can run under Rosetta.'
+if isdisabled "$observer" && ! (( ${paused[(Ie)$observer]} )); then
+    err 'The Game Mode login helper was disabled outside Headphone Relay. Allow it in Login Items, then finish setup.'
+fi
+if [[ $mode == setup ]]; then
+    rc=0
+    /bin/zsh -f "$kit/Stage.zsh" --park >&2 || rc=$?
+    if (( rc == 5 )); then exit 5; fi
+    if (( rc )); then err 'Setup is incomplete. Resolve the issue above and try again.' 1; fi
+else
+    /bin/zsh -f "$power" check >/dev/null || err 'Check the monitor installation.'
+    configured || err 'Finish setup in Headphone Relay to enable Game Mode and recording protection.' 4
+fi
+before=$(monitor)
+[[ $before == on || $before == off ]] || err 'The monitor state could not be verified. Try Off first.'
+abort_start(){
+    trap - INT TERM HUP
+    if [[ $before == off ]]; then
+        pause_all || err 'Check the installed services and retry Off.' 1
+    fi
+    err "$1" 1
+}
+trap 'abort_start "Interrupted. Finish setup to retry."' INT TERM HUP
+# Restore only jobs disabled by our switch. Keep the pause record intact
+# until both the observer and the monitor have started.
 for l in $paused; do
     if (( ${installed[(Ie)$l]} )); then
-        verified "$l" || err "The monitor is on. $l changed and was left paused. See Settings → Maintenance." 1
-        /bin/launchctl enable "$dom/$l" || err "The monitor is on. Could not allow $l to start. Run On again." 1
+        verified "$l" || abort_start "The installation of $l changed."
+        /bin/launchctl enable "$dom/$l" || abort_start "Could not enable $l."
         if ! loaded "$l"; then /bin/launchctl bootstrap "$dom" "$agents/$l.plist" 2>/dev/null || true; fi
-        up "$l" || err "The monitor is on. $l did not start. Run On again." 1
-    elif here "$agents/$l.plist" || loaded "$l"; then
-        err "The monitor is on. $l appeared during On and was left paused. Run On again." 1
+        up "$l" || abort_start "Could not start $l."
+    elif ! here "$agents/$l.plist" && ! loaded "$l"; then
+        /bin/launchctl enable "$dom/$l" || abort_start "Could not clear the pause for $l."
     else
-        # Removed since Off (for example by Manage): only clear the leftover disable so a later Enable can start it.
-        /bin/launchctl enable "$dom/$l" || err "The monitor is on. Could not clear the pause for $l. Run On again." 1
+        abort_start 'The login items changed. Retry setup.'
     fi
-    left=(${left:#$l})
-    writemark $left || err 'The monitor is on. Could not update the switch record. Run On again.' 1
 done
-writemark $left || err 'The monitor is on. Could not clear the switch record. Run On again.' 1
+if [[ $mode == setup ]]; then
+    /bin/zsh -f "$automation/Enable.command" >&2 || abort_start 'Game Mode setup did not finish. Retry setup to continue.'
+fi
+survey && configured || abort_start 'Game Mode setup could not be verified.'
+for i in {1..20}; do if alive; then break; fi; /bin/sleep 0.2; done
+alive || abort_start 'No response from the Game Mode helper. Check Login Items and finish setup.'
+/bin/zsh -f "$power" on >&2 || abort_start 'The monitor did not start.'
+writemark || abort_start 'Could not finish saving the switch state.'
+current
+[[ $now == on ]] || abort_start 'Could not verify the audio monitor and Game Mode together.'
 trap - INT TERM HUP
-say 'Headphone Relay is on and starts at login.'
-finish 'On did not reach a verified on state. Run On again.'
+print on
+exit 0

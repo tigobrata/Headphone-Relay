@@ -101,7 +101,7 @@ static CALLBACK(receive){
     return 0;
 }
 #include "source.h"
-#include "capture.h"
+#include "recording.h"
 static bool capturing;
 static U captureProcs[512],ncapture;
 static void watch_capture(void){
@@ -199,6 +199,7 @@ static int run(void){
     for(U i=0;i<5;i++)guard(SYSTEM,keys[i],GLOBAL,true);
     ring_init(&samples);
     Q tick=0,lastIn=0,lastOut=0,voiceUntil=0;
+    Recording rec=open_recording();rec.stopRelay=release_out;
     MicWindow choice={0};
     dirty=true;
     while(!done){
@@ -235,6 +236,15 @@ static int run(void){
         bool paused=access(pauseFile,F_OK)==0;
         if(consider_mic(&choice,now,ap,state==LIVE&&!paused,pairedIn,current,yielding,prefer_internal()))
             restore_mic(ap,pairedIn);
+        bool directBefore=rec.inFlight;
+        if((capturing||rec.inFlight||rec.attempted)&&follow_recording(&rec,now,bus,bh,ap,state==LIVE,
+             !paused&&!yielding&&!done,capturing&&active_capture(),child)){
+            if(input.dev||output.dev||keeper.dev)release_all();
+            report(rec.settled?"recording direct":rec.deadline?"connecting recording":"check recording route");
+            if(!done)dispatch_semaphore_wait(wake,dispatch_time(0,150000000));
+            continue;
+        }
+        if(directBefore){dirty=true;continue;}
         if(glitch||!ap||paused||yielding||state!=LIVE||(input.dev&&(bh!=inID||rate(bh)!=inHz))||
             (output.dev&&(outID!=ap||outHz!=rate(ap)))){
             if(input.dev||output.dev||keeper.dev)release_all();
@@ -266,7 +276,10 @@ static int run(void){
         }
         if(!done)dispatch_semaphore_wait(wake,dispatch_time(0,(int64_t)waitMs*1000000));
     }
-    release_all();report("off");return 0;
+    release_all();
+    bool restored=shutdown_recording(&rec);
+    if(rec.dir>=0)close(rec.dir);
+    report(restored?"off":"check recording route");return restored?0:6;
 }
 #ifndef UNIT_TEST
 int main(int argc,char **argv){

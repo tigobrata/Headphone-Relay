@@ -9,7 +9,7 @@ export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 umask 077
 recording="$HOME/Library/Application Support/Live AirPods/recording-mode"
 if [[ -e "$recording" || -L "$recording" ]]; then
-    print -ru2 -- 'Choose Finish recording in Headphone Relay first.'
+    print -ru2 -- 'Finish recording and choose Restore in Headphone Relay first.'
     exit 2
 fi
 err(){ print -ru2 -- "$1"; exit "${2:-2}"; }
@@ -32,7 +32,7 @@ exe=$app/Contents/MacOS/LiveAirPods
 tmp=$(/usr/bin/getconf DARWIN_USER_TEMP_DIR)
 pause=${tmp}live-airpods-monitor.pause
 state=${tmp}live-airpods-monitor.state
-states='retrying|paused for handoff|yielding to headset microphone|awaiting stereo AirPods|awaiting Live|shared bus blocked|check BlackHole|virtual input unavailable|output changed|playing|idle, AirPods released'
+states='connecting recording|recording direct|check recording route|retrying|paused for handoff|yielding to headset microphone|awaiting stereo AirPods|awaiting Live|shared bus blocked|check BlackHole|virtual input unavailable|output changed|playing|idle, AirPods released'
 changed='The Live AirPods installation is missing or has changed. Nothing was changed.'
 here(){ [[ -e $1 || -L $1 ]]; }
 folder(){ [[ -d $1 && ! -L $1 && -O $1 ]]; }
@@ -111,6 +111,16 @@ if [[ $mode == off ]]; then
     fi
     if loaded; then err 'Something started the monitor again. Run Off again.' 1; fi
     trap - INT TERM HUP
+    # Normal shutdown restores the route in the monitor. Complete the same
+    # verified transaction here if launchd had to terminate it early.
+    if here "$dir/auto-recording"; then
+        recovery="${0:A:h}/SingleOutput"
+        [[ -x "$recovery" && ! -L "$recovery" ]] &&
+            [[ "$(/usr/bin/shasum -a 256 <"$recovery" | /usr/bin/awk '{print $1}')" == '@OUTPUT@' ]] &&
+            /usr/bin/codesign --verify --strict --all-architectures "$recovery" &&
+            "$recovery" --release-automatic && ! here "$dir/auto-recording" ||
+            err 'The monitor stopped. Use Settings → Maintenance to recover the recording route.' 1
+    fi
     if [[ $was == 0 && $cur == $parked ]]; then print 'Live AirPods is already off.'; exit 0; fi
     print 'Live AirPods is off and stays off after login. Live stays silent on the Live AirPods output until you turn it on.'
     print 'Preferences, saved versions, the app, Live and BlackHole were left alone.'

@@ -4,7 +4,7 @@ set -eu
 umask 077
 recording="$HOME/Library/Application Support/Live AirPods/recording-mode"
 if [[ -e "$recording" || -L "$recording" ]]; then
-    print -ru2 -- 'Choose Finish recording in Headphone Relay first.'
+    print -ru2 -- 'Finish recording and choose Restore in Headphone Relay first.'
     exit 2
 fi
 dir=$(/usr/bin/getconf DARWIN_USER_TEMP_DIR)

@@ -5,7 +5,7 @@ from pathlib import Path
 src=Path(__file__).resolve().parent
 comp=src/'Kit/Components'
 gm=Path('Optional/Live AirPods Game Mode')
-version='0.3.1'
+version='0.3.2'
 def run(*a,**kw):
     subprocess.run(list(map(str,a)),check=True,**kw)
 def sha(f):return hashlib.sha256(f.read_bytes()).hexdigest()
@@ -73,7 +73,7 @@ def build(out,identity='-',test=True):
             universal(images,target)
         def bundle(kind,folder,file,univ=False):
             data=plistlib.loads((src/(kind+'.plist')).read_bytes())
-            if data['CFBundleShortVersionString']!=(version if kind=='panel' else '0.3.0'):raise ValueError('version')
+            if data['CFBundleShortVersionString']!=(version if kind in ('panel','monitor') else '0.3.0'):raise ValueError('version')
             exe=folder/'Contents/MacOS'/data['CFBundleExecutable']
             exe.parent.mkdir(parents=True)
             (folder/'Contents/Info.plist').write_bytes(plistlib.dumps(data))

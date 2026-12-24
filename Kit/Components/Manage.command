@@ -1,8 +1,8 @@
 #!/bin/zsh -f
 # Persistent Off/On. Usage: Manage.command off|on
-# off: Power.command off (stop + park the base monitor), then the Game Mode add-on Undo.command whenever any part of
+# off: Power.command off (stop + park the base monitor), then the Game Mode helper Undo.command whenever any part of
 #      the add-on may be present (folder, observer or banner-filter login item, or loaded job). Both always attempted.
-# on:  Power.command on only. The add-on and other global settings are not changed.
+# on:  Always use the same verified switch as the panel.
 emulate -L zsh
 set -eu
 setopt pipefail
@@ -10,7 +10,7 @@ export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 umask 077
 recording="$HOME/Library/Application Support/Live AirPods/recording-mode"
 if [[ -e "$recording" || -L "$recording" ]]; then
-    print -ru2 -- 'Choose Finish recording in Headphone Relay first.'
+    print -ru2 -- 'Finish recording and choose Restore in Headphone Relay first.'
     exit 2
 fi
 err(){ print -ru2 -- "$1"; exit "${2:-2}"; }
@@ -20,6 +20,7 @@ mode=$1
 [[ $HOME == /?* && $HOME != */ && $HOME != *$'\n'* && $HOME != *\\* && -d $HOME && -O $HOME ]] ||
     err 'Unsupported home folder. Nothing was changed.'
 kit=${0:A:h}
+if [[ $mode == on ]]; then exec /bin/zsh -f "$kit/Switch.command" on; fi
 power=$kit/Power.command
 undo="$kit/Optional/Live AirPods Game Mode/Undo.command"
 dom=gui/$UID
@@ -51,12 +52,6 @@ zmodload zsh/system || err 'File locking is unavailable. Nothing was changed.'
 if here "$lock"; then plain "$lock" || err 'An unrecognized lock file is in the temporary folder. Nothing was changed.'; else : >>"$lock"; fi
 zsystem flock -t 1 "$lock" 2>/dev/null || err 'Another Live AirPods task is running. Wait for it to finish, then try again. Nothing was changed.'
 
-if [[ $mode == on ]]; then
-    rc=0
-    /bin/zsh -f "$power" on || rc=$?
-    exit $rc
-fi
-
 trap 'err "Interrupted. Run Off again to finish." 1' INT TERM HUP
 needundo=0
 if addon; then needundo=1; fi
@@ -74,9 +69,9 @@ fi
 trap - INT TERM HUP
 if (( rc )); then print -ru2 -- 'Live AirPods monitor: not turned off (see above). Run Off again.'; fi
 case $urc in
-(1) print -ru2 -- 'Game Mode add-on: Undo did not finish (see above). Its two preferences or banner filter may still be active. Run Off again to retry.' ;;
-(2) print -ru2 -- 'Game Mode add-on files were found, but its Undo.command is missing from this kit. Extract the full kit, then run Off again.' ;;
-(*) if (( needundo )); then print 'Game Mode add-on: undone. Its original preferences were restored.'; fi ;;
+(1) print -ru2 -- 'Game Mode helper: Undo did not finish (see above). Its two preferences or banner filter may still be active. Run Off again to retry.' ;;
+(2) print -ru2 -- 'Game Mode helper files were found, but its Undo.command is missing from this kit. Extract the full kit, then run Off again.' ;;
+(*) if (( needundo )); then print 'Game Mode helper: undone. Its original preferences were restored.'; fi ;;
 esac
 if (( ! rc && ! urc )); then exit 0; fi
 if (( rc == 2 && ! needundo )); then exit 2; fi

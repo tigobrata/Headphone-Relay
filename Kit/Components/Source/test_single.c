@@ -5,17 +5,11 @@
 #include <dirent.h>
 int main(void){
     assert(load_audio()&&libraries());
-    assert(matches_job(457,"457")&&!matches_job(457,"111")&&!matches_job(457,"457x")&&
-           !matches_job(457,NULL)&&!matches_job(0,"0"));
     assert(safe_uid("00-00-00-00-00-00:output"));
     assert(!safe_uid("other'><tag>")&&!safe_uid("")&&!safe_uid("path/test"));
     assert(!composition("other<&",false));
     Obj b=composition(BH_UID,true),a=composition("example:output",false);
     assert(b&&a&&!eq(a,b));CFRelease(a);CFRelease(b);
-    for(unsigned flags=0;flags<128;++flags){
-        bool pass=permitted(flags&1,flags&2,flags&4,flags&8,flags&16,flags&32,flags&64);
-        assert(pass==(flags==23));
-    }
     char root[]="test-receipt.XXXXXXXX";assert(mkdtemp(root));
     int dir=open(root,O_DIRECTORY|O_RDONLY);assert(dir>=0);
     assert(!match(dir,NULL));assert(mark(dir,"example:output"));assert(!mark(dir,"other"));
@@ -44,5 +38,5 @@ int main(void){
         assert(!unlinkat(dirfd(handle),entry->d_name,AT_REMOVEDIR));kept++;
     }
     closedir(handle);assert(kept==2&&!rmdir(root));
-    puts("PASS • recording preflight combinations, exact device binding, exclusive receipt, stale PID, recovery archive, foreign and linked paths");
+    puts("PASS • exact device binding, exclusive receipt, recovery archive, foreign and linked paths");
 }

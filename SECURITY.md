@@ -11,9 +11,9 @@ For a potential security problem, use **Security → Report a vulnerability** if
 ## Permissions and scope
 
 - The monitor needs access to a virtual audio input. BlackHole 2ch is shared. Any app with access to it could hear the signal. Reserve it for Live.
-- The base setup adds a user login job and a Core Audio aggregate device. It does not need administrator approval once BlackHole is installed.
-- Enabling Game Mode changes two Mac-wide game preferences. Only enable this experimental feature on a Mac you manage. Avoid enabling it in multiple accounts.
+- Setup adds per-user login jobs and a dedicated Core Audio output device. The relay can switch this device to one verified AirPods output during detected system recording. It stores a recovery receipt before switching.
+- Setup requests administrator approval for two Mac-wide Game Mode preferences. Install only on a Mac you manage and use one account for setup. Off stops requests. Reset Setup or uninstall to restore the saved preferences.
 - The separate banner filter can inspect notification UI through Accessibility. Keep it disabled unless you need it. Revoke its permission after removal.
 - A local signature and install receipts help detect accidental changes. They cannot establish publisher identity or protect an already compromised user account.
 
-If something looks wrong, stop Live playback, switch monitoring off and review the [recovery steps](Kit/Guide.txt). Keep your backups. Use a known, trusted build to remove the optional helpers.
+If something looks wrong, stop Live playback, switch monitoring off and review the [recovery steps](Kit/Guide.txt). Keep your backups. Use a known, trusted build to remove the helpers.

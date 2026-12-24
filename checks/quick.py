@@ -49,7 +49,7 @@ with tempfile.TemporaryDirectory(prefix="switch & user's ") as root:
     env={'HOME':str(home),'PATH':'/usr/bin:/bin:/usr/sbin:/sbin','LC_ALL':'C'}
     kit=home/'Kit';kit.mkdir()
     s=(src/'Switch.command').read_text()
-    for a,b in [('/bin/launchctl','"$HOME/service"'),('/usr/bin/getconf DARWIN_USER_TEMP_DIR','"$HOME/tmpStub"'),
+    for a,b in [('/bin/launchctl','"$HOME/service"'),('/usr/sbin/sysctl -n hw.optional.arm64','echo 1'),('/usr/bin/sw_vers -productVersion','echo 15.0'),('/usr/bin/getconf DARWIN_USER_TEMP_DIR','"$HOME/tmpStub"'),
                 ('/usr/bin/codesign','"$HOME/codesign"'),('/bin/sleep 0.2','/bin/sleep 0.01')]:
         assert a in s,a;s=s.replace(a,b)
     assert not any(t in s for t in ['/bin/launchctl','/usr/bin/getconf','/usr/bin/codesign','/usr/bin/defaults',
@@ -60,6 +60,14 @@ with tempfile.TemporaryDirectory(prefix="switch & user's ") as root:
     (home/'tmp').mkdir();svc=home/'svc';svc.mkdir()
     sup=home/'Library/Application Support';agents=home/'Library/LaunchAgents';agents.mkdir(parents=True)
     d=sup/'Live AirPods';exe=d/'Live AirPods.app/Contents/MacOS/LiveAirPods';put(exe,'monitor')
+    (exe.parents[1]/'Info.plist').write_bytes(plistlib.dumps({'CFBundleShortVersionString':'0.3.2'}))
+    policy=kit/'Optional/Live AirPods Game Mode/Payload/Policy.sh'
+    put(policy,'#!/bin/sh\necho false false\n')
+    beat=home/'tmp/live-audio-gm.state'
+    def heartbeat(pid=4242,age=0):
+        import time
+        beat.write_text(f'{pid} {int(time.time())-age} Idle. No Game Mode request.\n')
+    heartbeat()
     base=agents/(ST+'.plist');base.write_bytes(plistlib.dumps({'Label':ST,'ProgramArguments':[str(exe)]}))
     gm=sup/'Live AirPods Game Mode';watcher=gm/'Watcher';put(watcher,'watcher')
     (gm/'Live Session.app/Contents/MacOS').mkdir(parents=True)
@@ -82,6 +90,18 @@ with tempfile.TemporaryDirectory(prefix="switch & user's ") as root:
     def st(l):return (svc/(l+'.loaded')).exists(),(svc/(l+'.disabled')).exists()
     run('check','on');run('bad','unknown',2);run('check','unknown',2,'badsign');run('check','unknown',2,'badpower')
     print('PASS • check reports on, refuses bad action, signature and power preflight failures')
+    heartbeat(4243);run('check','setup',4)
+    heartbeat(age=60);run('check','setup',4)
+    heartbeat()
+    put(policy,'#!/bin/sh\necho true false\n')
+    run('check','setup',4)
+    assert 'power on' not in run('on','unknown',4)
+    put(policy,'#!/bin/sh\necho false false\n')
+    gmJob=svc/(GM+'.loaded')
+    gmJob.unlink();run('check','setup',4)
+    gma.unlink();run('check','setup',4)
+    gma.write_bytes(launch.read_bytes());gmJob.touch()
+    print('PASS • monitor alone, mismatched observer PID, stale heartbeat and changed Game Mode settings cannot qualify as On')
     s0=snap()
     rec=d/'recording-mode';rec.touch()
     for m in ('on','off','check'):assert run(m,'unknown',3)=='';assert snap()==s0
@@ -127,5 +147,6 @@ with tempfile.TemporaryDirectory(prefix="switch & user's ") as root:
     run('off','unknown',1,'stuck');assert st(BF)==(True,True) and mark.read_text()==f'{GM}\n{BF}\n'
     run('check','unknown',2);run('off','off')
     gma.unlink();bfa.unlink()
-    c=run('on','on');assert st(GM)==st(BF)==(False,False) and not sw.exists() and 'bootstrap' not in c
-    print('PASS • stuck stop is finished by Off again; On after the add-on was removed only clears its pause')
+    c=run('on','unknown',4);assert st(GM)==st(BF)==(False,True) and mark.exists() and 'bootstrap' not in c and 'power on' not in c
+    run('check','setup',4)
+    print('PASS • stuck stop is finished by Off again. After removal, On requires setup')

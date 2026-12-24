@@ -17,10 +17,10 @@ body:
       label: Where did this happen?
       options:
         - Normal listening
-        - Recording mode
+        - Automatic recording protection
         - Phone handoff or microphone
         - Setup, update, disable or removal
-        - Optional Game Mode or banner filter
+        - Game Mode or banner filter
   - type: textarea
     id: steps
     attributes:

@@ -14,18 +14,49 @@ def call(*args,fail=False,scenario='',kit=None):
     return r.stdout+r.stderr
 def make(src,dest,old=False):
     shutil.copytree(src,dest)
-    for f in dest.glob('*.command'):
+    files=list(dest.glob('*.command'))
+    if (dest/'Stage.zsh').exists():files.append(dest/'Stage.zsh')
+    for f in files:
         s=f.read_text()
         s=s.replace('/bin/launchctl','"$HOME/service"').replace('/usr/bin/getconf DARWIN_USER_TEMP_DIR','"$HOME/tmpStub"').replace('/bin/sleep 1','/bin/sleep 0.02').replace('/bin/sleep 0.2','/bin/sleep 0.01')
+        s=s.replace('/usr/sbin/sysctl -n hw.optional.arm64','echo 1').replace('/usr/bin/sw_vers -productVersion','echo 15.0')
+        s=s.replace('"$recovery" --release-automatic','"$HOME/hardware" --release-automatic')
+        assert '"$recovery" --' not in s
         for arg in ['--check-removal','--check','--create-output','--remove-output']:
             for file in ['"$srcexe"','"$exe"',"'Live AirPods.app/Contents/MacOS/LiveAirPods'"]:
                 s=s.replace(file+' '+arg,'"$HOME/hardware" '+arg)
         assert not any(t in s for t in ['/bin/launchctl','/usr/bin/getconf','/usr/bin/defaults','/usr/bin/osascript','"$srcexe" --','"$exe" --',"MacOS/LiveAirPods' --"])
         f.write_text(s)
+    if not old:
+        # Keep the actual nested setup, staging, policy readback and code
+        # validation. Substitute only login services, preferences and prompts.
+        p=dest/'Optional/Live AirPods Game Mode/Payload'
+        policy=p/'Policy.sh'
+        before=sha(policy)
+        policy.write_text(policy.read_text().replace('/Library/Preferences/com.apple.gamepolicyd','"$HOME/dummy"').replace('/usr/bin/defaults','./preferencesStub'))
+        setup=p/'Setup.zsh'
+        code=setup.read_text().replace(before,sha(policy)).replace('/usr/sbin/sysctl -n hw.optional.arm64','echo 1').replace('/usr/bin/sw_vers -productVersion','echo 15.0')
+        code=code.replace('/usr/bin/getconf DARWIN_USER_TEMP_DIR','"$HOME/tmpStub"').replace('/bin/launchctl','"$HOME/service"').replace('/usr/bin/osascript','./authStub').replace('/bin/sleep 1','/bin/sleep 0.01').replace('./Watcher --mode','true').replace('./Watcher --check','true')
+        assert not any(t in code+policy.read_text() for t in ['/bin/launchctl','/usr/bin/getconf','/usr/bin/defaults','/usr/bin/osascript','/Library/Preferences/','./Watcher --'])
+        setup.write_text(code)
+        put(p/'authStub',r'''
+print "$4" >>"$HOME/prompts"
+[[ "$SCENARIO" != cancel ]] || exit 1
+/bin/sh -c "$3" trial "$4" "$5" "$6"''')
+        put(p/'preferencesStub',r'''
+[[ "$2" == "$HOME/dummy" ]] || exit 10
+case "$1" in
+ write) /usr/bin/plutil -replace "$3" -bool "$5" "$2.plist" ;;
+ delete) /usr/bin/plutil -remove "$3" "$2.plist" ;;
+ *) exit 7 ;;
+esac''')
     put(dest/'Optional/Live AirPods Game Mode/Undo.command',r'''
 print undo >>"$HOME/called"
 [[ "$SCENARIO" != cancel ]] || exit 8
-for item in "$HOME/addon" "$HOME/Library/LaunchAgents/local.live-airpods-banner-filter.plist"; do
+if [[ -d "$HOME/Library/Application Support/Live AirPods Game Mode" ]]; then
+    /bin/mv "$HOME/Library/Application Support/Live AirPods Game Mode" "$(/usr/bin/mktemp -d "$HOME/saved.XXXXXXXX")/"
+fi
+for item in "$HOME/Library/LaunchAgents/local.live-airpods-game-mode.plist" "$HOME/addon" "$HOME/Library/LaunchAgents/local.live-airpods-banner-filter.plist"; do
  if [[ -f "$item" ]]; then /bin/unlink "$item"; fi
 done''')
 def verify(online):
@@ -40,6 +71,7 @@ def fixture_addon():
 with tempfile.TemporaryDirectory(prefix="suite & user's ") as root:
     home=Path(root)
     env={'HOME':str(home),'PATH':'/usr/bin:/bin:/usr/sbin:/sbin','LC_ALL':'C'}
+    (home/'dummy.plist').write_bytes(plistlib.dumps({'inputFocusRequirementEnabled':True}))
     tmp=home/'tmp';tmp.mkdir()
     d=home/'Library/Application Support/Live AirPods';d.parent.mkdir(parents=True)
     label='local.live-airpods-stereo'
@@ -54,6 +86,26 @@ with tempfile.TemporaryDirectory(prefix="suite & user's ") as root:
     filterfile=agent.parent/'local.live-airpods-banner-filter.plist'
     put(home/'tmpStub','echo "$HOME/tmp/"')
     put(home/'service',r'''
+if [[ "$1" == print-disabled ]]; then
+    if [[ -f "$HOME/gmdisabled" ]]; then print '"local.live-airpods-game-mode" => disabled'; fi
+    exit 0
+fi
+if [[ "$1" == bootstrap && "$3" == */local.live-airpods-game-mode.plist ]]; then
+    [[ -f "$3" && ! -f "$HOME/gmdisabled" ]] || exit 5
+    /usr/bin/touch "$HOME/addon"
+    print "18882 $(/bin/date +%s) Idle. No Game Mode request." >"$HOME/tmp/live-audio-gm.state"
+    exit 0
+fi
+if [[ "$2" == */local.live-airpods-game-mode ]]; then
+    case "$1" in
+    print) [[ -f "$HOME/addon" ]] || exit 1
+        print "program = $HOME/Library/Application Support/Live AirPods Game Mode/Watcher"
+        print 'state = running';print 'pid = 18882';exit 0 ;;
+    bootout) /bin/unlink "$HOME/addon";exit 0 ;;
+    disable) /usr/bin/touch "$HOME/gmdisabled";exit 0 ;;
+    enable) if [[ -f "$HOME/gmdisabled" ]]; then /bin/unlink "$HOME/gmdisabled"; fi ;;
+    esac
+fi
 if [[ "$1" == print && "$2" != */local.live-airpods-stereo ]]; then
  [[ "$2" == */local.live-airpods-game-mode && -f "$HOME/addon" ]] || exit 1
  exit 0
@@ -79,6 +131,7 @@ case "$1" in
 esac''')
     put(home/'hardware',r'''
 case "$1" in
+ --release-automatic) /bin/unlink "$HOME/Library/Application Support/Live AirPods/auto-recording" ;;
  --check) [[ "$SCENARIO" != noDriver ]] || exit 3 ;;
  --check-removal) [[ "$SCENARIO" != busy ]] || exit 10
     [[ "$SCENARIO" != missing ]] || exit 9 ;;
@@ -87,7 +140,7 @@ case "$1" in
    if [[ -f "$HOME/bus" ]]; then /bin/unlink "$HOME/bus"; fi ;;
  *) exit 99 ;;
 esac''')
-    ctrl=home/'Panel';make(Path(sys.argv[1]),ctrl)
+    ctrl=home/'Components';make(Path(sys.argv[1]),ctrl)
     if len(sys.argv)>2:
         old=home/'Old';make(Path(sys.argv[2]),old,True)
         saved=d/'Before-0.2.2.saved';saved.mkdir(parents=True)
@@ -117,11 +170,28 @@ esac''')
     else:
         saved=d/'Before-0.2.2.saved';saved.mkdir(parents=True)
         (saved/'marker').write_text('unchanged')
-    call('Install',fail=True,scenario='noDriver')
-    assert not receipt.exists()
+    agent.parent.rmdir()
+    assert 'BlackHole 2ch' in call('Install',fail=True,scenario='noDriver')
+    assert not receipt.exists() and not agent.parent.exists()
     call('Install',fail=True,scenario='createError');assert park.is_file() and not agent.exists()
+    assert 'Canceled' in (failure:=call('Install',fail=True,scenario='cancel')),failure
+    assert park.is_file() and not agent.exists() and not service.exists() and not addon.exists()
+    assert 'setup' in call('Switch','check',fail=True)
+    assert 'Finish setup' in call('Manage','on',fail=True)
+    prompts=home/'prompts'
+    assert prompts.read_text().splitlines()==['enable']
     call('Install');verify(True)
+    assert addon.exists() and 'on' in call('Switch','check')
     call('Install');verify(True)
+    assert prompts.read_text().splitlines()==['enable','enable']
+    autoReceipt=d/'auto-recording'
+    autoReceipt.touch()
+    call('Switch','off');verify(False)
+    assert not autoReceipt.exists()
+    assert not addon.exists() and 'off' in call('Switch','check')
+    call('Switch','on');verify(True)
+    assert addon.exists() and prompts.read_text().splitlines()==['enable','enable']
+    print('PASS • canceled approval leaves monitoring parked, setup retry starts both, Off and On need no new approval')
     call('Power','check')
     rmode=d/'recording-mode';rmode.write_bytes(b'pending')
     for args in [('Manage','off'),('Power','off'),('Uninstall',),('Install',),('Handoff',),('Update Monitor',)]:
@@ -139,10 +209,12 @@ esac''')
     call('Manage','off');verify(False)
     if (home/'failed').exists():(home/'failed').unlink()
     call('Manage','on',fail=True,scenario='failBoot');verify(False)
+    call('Install',fail=True,scenario='failBoot');verify(False)
+    assert not addon.exists()
     pause.write_text('pause\n')
-    call('Manage','on');verify(True);assert not pause.exists()
+    call('Install');verify(True);assert not pause.exists()
     call('Manage','on');verify(True)
-    print('PASS • fresh, no driver, parked retry, repeated On and Off, cancellation, recovery, no addon restart')
+    print('PASS • fresh, no driver, parked retry, repeated On and Off, cancellation, failed bootstrap and recovery')
     pref.write_text('changed');call('Uninstall',fail=True);verify(True);pref.unlink()
     pref.symlink_to(saved/'marker');call('Uninstall',fail=True);verify(True);pref.unlink()
     pause.write_text('bad!!!');call('Uninstall',fail=True);verify(True);pause.unlink()
@@ -154,7 +226,8 @@ esac''')
     call('Uninstall',fail=True,scenario='lostRace');verify(False)
     pref.touch(mode=0o600);pause.write_text('pause\n')
     fixture_addon()
-    sw=d.parent/'Headphone Relay Switch';sw.mkdir()
+    (home/'enabled-addons').write_text('')
+    sw=d.parent/'Headphone Relay Switch';sw.mkdir(exist_ok=True)
     marker=sw/'paused';marker.write_text('unknown.job\n')
     call('Uninstall',fail=True)
     assert marker.exists() and addon.exists()
