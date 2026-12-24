@@ -1,0 +1,30 @@
+name: Playback or setup problem
+description: Report a non-sensitive problem without sharing audio, paths or logs
+title: "[Playback] "
+body:
+  - type: markdown
+    attributes:
+      value: "For sensitive issues see SECURITY.md and request private contact without posting details. Do not attach recordings, device IDs, personal paths, full logs or Live projects."
+  - type: input
+    id: versions
+    attributes:
+      label: Relay, macOS and Live versions
+    validations:
+      required: true
+  - type: dropdown
+    id: feature
+    attributes:
+      label: Where did this happen?
+      options:
+        - Normal listening
+        - Recording mode
+        - Phone handoff or microphone
+        - Setup, update, disable or removal
+        - Optional Game Mode or banner filter
+  - type: textarea
+    id: steps
+    attributes:
+      label: What happened and what did you expect?
+      description: Include foreground or background, sample rate, buffer size and steps to reproduce.
+    validations:
+      required: true

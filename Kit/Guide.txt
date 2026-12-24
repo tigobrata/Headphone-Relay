@@ -1,0 +1,41 @@
+Headphone Relay    /    Quick start
+
+ONE-TIME SETUP
+
+Install BlackHole 2ch from Existential Audio. Keep it free for Live. Keep your usual Mac input and output devices. Never add speakers to Live AirPods.
+
+Open Headphone Relay and choose Set Up. If macOS asks for microphone access, Live AirPods uses the BlackHole virtual input. The relay never opens a physical microphone.
+
+In Ableton Live → Settings → Audio, use these settings.
+
+    Audio Output Device     Live AirPods (0 In, 2 Out)
+    Sample Rate             48,000 Hz
+    Buffer Size             512 samples
+    Main output             1/2
+    Audio Input Device      No Device for playback only
+
+Select your stereo AirPods in Mac Sound. Start at a low volume. You can close the window.
+
+EVERYDAY USE
+
+On starts monitoring at login and waits for Live and your AirPods. If they leave the Mac, the monitor waits silently. Off stops monitoring and the optional helpers across logins. Settings and approvals stay in place. To listen on another device while off, choose that device explicitly in Live.
+
+Use the gear or press Command + comma for Settings. Select Release for iPhone, then choose your AirPods on the phone. To come back, choose them in Mac Sound. If you stayed on the Mac, choose Resume on Mac.
+
+RECORDING
+
+For a recorder with app selection, capture Ableton Live alone. Exclude Live AirPods and any additional system or BlackHole track.
+
+For all-system recording, stop playback and the recorder. Select your AirPods in Mac Sound. Choose Settings → Recording → Prepare recording. Wait for Recording mode, start the recorder, then play. Check a short take. You keep listening through the AirPods, with potentially more delay.
+
+Stop both and choose Finish recording before switching devices or logging out. Closing this window keeps the route in place. If needed, reselect the same AirPods and choose Settings → Recording → Recover interrupted recording. If BlackHole is missing, reinstall it first. If you deleted the relay device, recover the interrupted recording and use Settings → Maintenance → Set up audio output.
+
+OPTIONAL SETTINGS
+
+Game Mode is experimental. Enabling it requires administrator approval to change two Mac-wide game preferences. Off stops the automation and preserves those settings. To restore them, uncheck Game Mode in Automation. While monitoring is off, choose Remove Game Mode in Automation. The optional banner filter needs Accessibility access. Revoke that grant separately after removing the filter.
+
+Prefer Mac microphone can change the default input for all apps after a matching idle AirPods reconnect. Turn the option off to stop future changes.
+
+REMOVAL
+
+Finish recording mode and select another output in every Live window. Open Settings → Maintenance → Uninstall Headphone Relay. After removal, you can discard the panel. Your Live projects, saved backups and BlackHole stay in place.
