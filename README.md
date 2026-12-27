@@ -2,7 +2,7 @@
 
 **0.4.0 experimental · Apple silicon · macOS 15 or later**
 
-[Download the experimental Mac ZIP](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/experimental-universal/Headphone-Relay-Universal-0.4.0-experimental-macOS.zip) · [Stable Ableton beta](https://github.com/tigobrata/Headphone-Relay/tree/stable-0.3.6) · [Version history](CHANGELOG.md)
+[Download the experimental Mac ZIP](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/d4c10450c820cffb0592aea37900b94309001486/Headphone-Relay-Universal-0.4.0-experimental-macOS.zip) · [Stable Ableton beta](https://github.com/tigobrata/Headphone-Relay/tree/main) · [Version history](CHANGELOG.md) · [Component versions](RELEASE.md#versions-in-this-download)
 
 Select **Headphone Relay** as the stereo output in an app. With the AirPods selected in Mac Sound, the relay requests Game Mode when audio plays. It follows the app that owns the output and waits silently if the AirPods leave the Mac.
 

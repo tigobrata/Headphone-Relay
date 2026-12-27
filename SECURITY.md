@@ -1,4 +1,6 @@
-# Security and support
+# Security and support · Headphone Relay Universal 0.4.0 experimental
+
+Use this preview on a clean test Mac. It shares BlackHole and Mac-wide Game Mode preferences with the Ableton beta. Avoid installing both versions together. [Check the included versions](RELEASE.md#versions-in-this-download).
 
 The downloadable beta has an ad hoc signature. It has no Developer ID signature or Apple notarization. Gatekeeper can block the first launch. You can inspect the code, build from source or choose to decline. Keep Gatekeeper enabled. Never grant Terminal, Python or an unrelated app Accessibility permission for Headphone Relay.
 

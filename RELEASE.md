@@ -2,6 +2,21 @@
 
 This branch is for compatibility testing. The [0.3.6 checkpoint](https://github.com/tigobrata/Headphone-Relay/tree/stable-0.3.6) preserves the Ableton version.
 
+## Versions in this download
+
+Use **0.4.0** for support requests. The app and its helpers have separate version numbers. The table matches the four bundles in the published ZIP.
+
+| Component | Source file | Version | Build |
+| --- | --- | --- | --- |
+| App and menu bar | `panel.plist` | 0.4.0 | 40 |
+| Audio monitor | `monitor.plist` | 0.4.0 | 40 |
+| Optional banner filter | `banner.plist` | 0.4.0 | 40 |
+| Game Mode session | `session.plist` | 0.3.0 | 30 |
+
+The Game Mode session keeps its own version. Its bundle ID is specific to Universal.
+
+Run `python3 -I -B checks/release.py` from the repository root to compare the source, ZIP and release documentation.
+
 ## How source selection works
 
 The monitor and Game Mode observer share one source policy. An app has to be writing to the running, output-only relay device or its BlackHole member. The relay checks the dedicated device membership, system defaults, stereo AirPods route, active writers and application identities. A source restriction can narrow eligibility. Unknown identities and competing bundle IDs fail closed. Multiple instances sharing a bundle ID can mix.

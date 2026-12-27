@@ -1,4 +1,6 @@
-# Headphone Relay privacy
+# Privacy · Headphone Relay Universal 0.4.0 experimental
+
+Automatic selection checks the app sending audio to the dedicated output. You can restrict it to one app in Settings. See [component versions](RELEASE.md#versions-in-this-download).
 
 The audio monitor reads a dedicated BlackHole 2ch virtual input while the selected Headphone Relay output and AirPods are available. macOS calls this microphone access. The monitor opens no physical microphone. It checks which processes are using audio, device membership, sample rates and the frontmost app. Raw audio lives in memory and is never written to a recording by this app. Other apps using a shared virtual device can see its audio. Reserve BlackHole 2ch for Headphone Relay.
 
