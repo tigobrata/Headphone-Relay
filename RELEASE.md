@@ -1,18 +1,29 @@
-# 0.3.4 Mac beta
+# 0.3.6 Mac beta
 
 ## What changed
 
-Download the prebuilt app, move it to Applications, then run Set Up. The menu bar button toggles the same persistent On and Off switch while another app stays in front. If the menu bar is crowded, right-click the app in the Dock to reach the same switch. The login item starts both controls with the window closed. Turning off audio leaves them available. This beta uses the same audio monitor and Game Mode components as 0.3.2.
+Download the Mac ZIP, move the app to Applications and run Set Up. The menu bar icon opens a single row showing the app name, state and switch. Opening or dismissing it leaves audio alone. When the menu bar is crowded, right-click the app in the Dock to reach the same switch. The controls start at login with the window closed. Turning off audio leaves them available. This beta uses the same audio monitor and Game Mode components as 0.3.2.
 
 One setup installs the monitor, automatic Game Mode requests and recording protection. A fresh monitor stays off until Game Mode setup succeeds. The panel checks the preferences, the running services and a recent observer report. The On and Off switch persists across logins. Older installations use Set Up to finish migrating. A missing driver or declined approval leaves a retry path.
 
 The ordinary listening queue is unchanged. The software target at 48 kHz with 512-frame input and output blocks is 1,024 frames, about 21.3 ms. This excludes Bluetooth, Live, plug-ins and output hardware.
 
+## Latency tests
+
+Earlier hardware trials used stereo AirPods Pro, BlackHole 2ch, an Apple M4 Pro, macOS 26.5 and Live 12.1.11 running under Rosetta at 48 kHz with 512-sample blocks. The following results come from development builds on one Mac.
+
+- **Bluetooth.** We checked fresh Core Audio Bluetooth in-ear delay events against Live playback and the Game Mode signal. The connected idle baseline was 150 ms. On three starts the reported delay passed through 60 ms and reached 30 ms. It returned to 150 ms between plays. Two starts took about 5.97 and 4.95 seconds to reach 30 ms. Other readings occurred during the transition. A short session can end at 60 ms or go back to 150 ms before reaching 30 ms.
+- **Software queue.** Early runs saw 6,926 and 10,500 frames queued after the clock change, or 144.3 and 218.8 ms. After the fix the queue held at 1,024 frames, or 21.3 ms. One run had a short read at startup and none in the following 25 seconds. The shipping monitor retains that queue target. A missed callback can still cause a glitch.
+- **Direct output.** A separate Core Audio device reading was 7,680 frames (160 ms), plus a 512-frame buffer (10.7 ms). This explains why the direct route displayed about 171 ms. That device estimate covers a different part of the path from the Bluetooth events. Comparing 171 ms with 30 ms would overstate what the tests show.
+- **Scope.** These measurements do not establish end-to-end delay, acoustic latency or a guaranteed result on a different Mac. The 120 ms reduction compares Bluetooth readings only. It does not include software buffering or the time it takes Game Mode to engage. No external microphone or MIDI trigger measured the complete path.
+
+To repeat the Bluetooth check, use the [timing tool](Kit/Components/Optional/Live%20AirPods%20Game%20Mode/Check%20Latency.command) bundled in the built app. Keep other Bluetooth headphones idle. Compare a fresh reading before Play, during sustained playback and after the request ends. The tool reads local system logs. If macOS provides no new event, the result is unknown. A Game Mode banner alone cannot confirm latency.
+
 ## Evidence and limits
 
 - Native tests exercise stereo, rate changes, clock drift, timing, silence, focus, microphone priority, interrupted connections, recording receipts, banner matching and helper lifetime. A two-process test passed 6,200 blocks without losing a block. Deliberately late callbacks can still exhaust the queue.
 - Disposable fixtures exercise first install, repeated On and Off, cancellation, rollback, altered receipts, stale helper reports, restoration of preferences and removal. Service, authorization and device changes are simulated.
-- Offscreen AppKit tests rendered onboarding, On, Off and incomplete setup. The native menu bar button switched On → Off → On with an isolated service, rejected repeated clicks during an update and kept the panel hidden. The Dock menu switched the same isolated service, rejected stale actions and offered only the window during recovery. The login item tests covered installation, removal and protection of unrelated files. On one Mac, 0.3.3 registered an item that the menu bar had no room to display. With 0.3.4 the Dock icon and action appeared with the panel closed. The menu bar icon became visible after positioning it closer to the clock on that Mac. The app does not force a position on other Macs.
+- Offscreen AppKit tests rendered onboarding, On, Off and incomplete setup. A native AppKit test opened and dismissed the compact control without a power request. Only the switch inside changed the isolated service from On to Off and back. The test rejected repeated clicks during an update and kept the full window hidden. The Dock menu switched the same isolated service, rejected stale actions and offered only the window during recovery. The login item tests covered installation, removal and protection of unrelated files. On one Mac, 0.3.3 registered an item that the menu bar had no room to display. With 0.3.4 the Dock icon and action appeared with the panel closed. The menu bar icon became visible after positioning it closer to the clock on that Mac. The app does not force a position on other Macs.
 - A simulated Core Audio graph exercises capture onset, a short status dropout, direct output, recording stop, handoff, mic use, another BlackHole reader, a stalled transition, shutdown and crash recovery. Real-world automatic recording transitions, initial overlap or gaps and compatibility with other recorders remain unverified.
 - Earlier hardware testing used Live 12 and stereo AirPods on an Apple silicon Mac running macOS 26.5. One 171-second background playback sample had two short callbacks. A manually prepared single path removed the earlier delayed copy in one recording. These were earlier builds.
 - Game Mode behavior relies on macOS implementation details. The optional banner filter can miss banners or affect a matching alert. Manual iPhone selection may be necessary.

@@ -26,7 +26,7 @@ Select your stereo AirPods in Mac Sound. Start at a low volume. You can close th
 
 ONE SWITCH
 
-Click the headphones icon in the Mac menu bar to turn Headphone Relay on or off without switching away from Live. If the menu bar is crowded, right-click Headphone Relay in the Dock and choose Turn Headphone Relay Off or On. Click the Dock icon to open the window. Closing the window keeps both controls available. They return at login after setup in Applications. Quitting the app leaves your audio choice in place. Reopen Headphone Relay in Applications to bring the controls back.
+Click the headphones in the Mac menu bar to see Headphone Relay’s status. The icon opens a small panel and leaves playback alone. Use the switch inside to turn the relay on or off. Hover over the name for playback details or right-click the menu bar icon to open the full app. If the menu bar is crowded, right-click Headphone Relay in the Dock and choose Turn Headphone Relay Off or On. Click the Dock icon to open the window. Closing the window keeps both controls available. They return at login after setup in Applications. Quitting the app leaves your audio choice in place. Reopen Headphone Relay in Applications to bring the controls back.
 
 On starts the monitor and Game Mode helper at login. When you play through stereo AirPods, the helper requests Game Mode automatically. The panel shows when macOS reports Game Mode. Actual Bluetooth delay varies. An active stream stays ready for short pauses while you edit in Live. The Game Mode request may stay active longer while Live remains in front.
 

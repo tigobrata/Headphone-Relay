@@ -57,6 +57,7 @@ static Obj window,app,target,gear,heading,detail,power,primary,scene,tracks[2],a
 static char *env[8],base[PATH_MAX],scratch[PATH_MAX],resources[PATH_MAX];
 static int requested;
 static Obj statusItem,barButton,barMenu,icons[4];
+static Obj popover,miniTitle,miniState,miniPower,miniOpen;
 static bool background,quitting,reopen,wasVisible,switching;
 static int present(const char *relative){
     struct stat s;
@@ -200,13 +201,13 @@ static void drawBar(void){
     if(!barButton)return;
     bool changing=switching||(busy()&&job!=CHECK);
     int index=changing?3:state==READY?1:state==STOPPED?0:2;
-    const char *names[]={"Headphone Relay is off. Click to turn on.","Headphone Relay is on. Click to turn off.",
+    const char *names[]={"Headphone Relay is off. Show controls.","Headphone Relay is on. Show controls.",
                          "Open Headphone Relay","Updating Headphone Relay…"};
     SET(barButton,"setImage:",icons[index]);
     SET(barButton,"setTitle:",str(icons[index]?"":index==1?"On":index==0?"Off":"HR"));
     SET(barButton,"setAccessibilityLabel:",str(names[index]));
     SET(barButton,"setToolTip:",str(names[index]));
-    BOOL(barButton,"setEnabled:",!changing);
+    BOOL(barButton,"setEnabled:",1);
 }
 static void paint(void){
     drawBar();
@@ -229,6 +230,22 @@ static void paint(void){
     SET(primary,"setTitle:",str(state==FRESH||state==INCOMPLETE?"Set Up…":state==DIRECT?"Restore…":"Check again"));
     NUM(primary,"setTag:",state==FRESH||state==INCOMPLETE?SETUP:state==DIRECT?FINISH:CHECK);
     BOOL(gear,"setEnabled:",!wait);
+    if(miniPower){
+        SET(miniTitle,"setToolTip:",str(status));
+        SET(miniState,"setStringValue:",str(switching||state==LOOKING?"…":toggle?name:""));
+        BOOL(miniState,"setHidden:",!toggle&&state!=LOOKING);
+        BOOL(miniPower,"setHidden:",!toggle);
+        BOOL(miniPower,"setEnabled:",toggle&&!wait);
+        NUM(miniPower,"setState:",on);
+        SET(miniPower,"setImage:",tracks[on]);
+        SET(miniPower,"setAlternateImage:",tracks[on]);
+        NUM(miniPower,"setTag:",on?OFF:ON);
+        SET(miniPower,"setAccessibilityLabel:",str("Headphone Relay"));
+        SET(miniPower,"setAccessibilityHelp:",str(hint));
+        SET(miniPower,"setToolTip:",str(hint));
+        BOOL(miniOpen,"setHidden:",toggle||state==LOOKING);
+        BOOL(miniOpen,"setEnabled:",!wait);
+    }
 }
 // Spawn without a shell command string or caller-supplied environment. Drain
 // output even after the bounded display buffer fills so a long task can finish.
@@ -288,7 +305,7 @@ static void pollTask(void){
     }else if(rc)dialog("Couldn’t finish the change",used?answer:"Check the setup guide and try again.",NULL);
     else if(op==REPORT||op==PERMISSION||op==RECOVER||op==HANDOFF||op==FILTER)
         dialog(op==REPORT?"Audio status":op==PERMISSION||op==FILTER?"Banner filter":"Headphone Relay",answer,NULL);
-    else if(op==SETUP)dialog("Choose the output in Ableton Live","Open Live → Settings → Audio and choose Live AirPods (0 In, 2 Out). Use 48 kHz, 512 samples and Main 1/2. For playback only, choose No Device for input.\n\nSelect your AirPods in Mac Sound. The relay requests Game Mode when you play. Click the headphones in the menu bar to turn the relay off or on.",NULL);
+    else if(op==SETUP)dialog("Choose the output in Ableton Live","Open Live → Settings → Audio and choose Live AirPods (0 In, 2 Out). Use 48 kHz, 512 samples and Main 1/2. For playback only, choose No Device for input.\n\nSelect your AirPods in Mac Sound. The relay requests Game Mode when you play. Click the headphones in the menu bar to see the status and switch.",NULL);
     refresh();
 }
 static void dispatch(int op){
@@ -322,7 +339,9 @@ static Obj button(Box box,int tag){
 static void imageButton(Obj b){
     BOOL(b,"setBordered:",0);NUM(b,"setImagePosition:",1);NUM(b,"setImageScaling:",3);
 }
-static void openPanel(Obj self,Obj cmd,Obj sender){reopen=true;}
+static bool popoverShown(void){return popover&&FN(signed char)(popover,sel("isShown"));}
+static void dismissPopover(void){if(popoverShown())FN(void)(popover,sel("close"));}
+static void openPanel(Obj self,Obj cmd,Obj sender){dismissPopover();reopen=true;}
 static signed char reopenPanel(Obj self,Obj cmd,Obj application,signed char visible){
     reopen=true;return 0;
 }
@@ -331,27 +350,47 @@ static I terminatePanel(Obj self,Obj cmd,Obj application){
     if(busy()){quitting=true;return 0;}
     return 1;
 }
-static bool deferredClick;
-static void toggleBar(void){
-    if(busy()){
-        if(job==CHECK&&!switching&&state!=LOOKING)deferredClick=true;
-        return;
-    }
-    if(requested||quitting)return;
-    if(state==READY||state==STOPPED)requested=state==READY?OFF:ON;
-    else reopen=true;
+// Opening the status item is always read-only. An explicit button press
+// shares the same dispatcher, busy state and verified status as the window.
+static void makePopover(void){
+    popover=N(obj("NSPopover"),"init");
+    NUM(popover,"setBehavior:",1); // NSPopoverBehaviorTransient
+    Obj vc=N(obj("NSViewController"),"init");
+    Obj host=view("NSView",(Box){0,0,208,42});
+    Obj dark=O(cls("NSAppearance"),"appearanceNamed:",str("NSAppearanceNameDarkAqua"));
+    if(dark){SET(host,"setAppearance:",dark);SET(popover,"setAppearance:",dark);}
+    miniTitle=label(host,(Box){12,11,117,20},"Headphone Relay",13,.23,color(.97,.99,.98,1));
+    miniState=label(host,(Box){125,11,28,20},"",12,.08,color(.77,.83,.80,1));
+    NUM(miniState,"setAlignment:",1);
+    miniPower=button((Box){157,7,40,28},NONE);
+    NUM(miniPower,"setButtonType:",3);imageButton(miniPower);
+    SET(host,"addSubview:",miniPower);
+    miniOpen=button((Box){129,7,69,28},NONE);
+    NUM(miniOpen,"setBezelStyle:",1);
+    SET(miniOpen,"setTitle:",str("Open…"));
+    SET(miniOpen,"setAction:",sel("openPanel:"));
+    SET(host,"addSubview:",miniOpen);
+    SET(vc,"setView:",host);SET(popover,"setContentViewController:",vc);
+    N(vc,"release");N(host,"release");
 }
 static void hitBar(Obj self,Obj cmd,Obj sender){
     Obj event=N(app,"currentEvent");
     if(FN(I)(event,sel("type"))==4||(FN(I)(event,sel("modifierFlags"))&(1L<<18))){
+        dismissPopover();
         FN(signed char,Obj,Point,Obj)(barMenu,sel("popUpMenuPositioningItem:atLocation:inView:"),NULL,(Point){0,-5},barButton);
-    }else toggleBar();
+        return;
+    }
+    if(popoverShown()){dismissPopover();return;}
+    if(!popover)makePopover();
+    paint();
+    FN(void,Box,Obj,I)(popover,sel("showRelativeToRect:ofView:preferredEdge:"),(Box){0},barButton,1);
 }
 // AppKit can clip a status item on a crowded display even when isVisible
 // is true. Keep a second way to reach the same action from the running app.
 static void dockSwitch(Obj self,Obj cmd,Obj sender){
     int shown=(int)FN(I)(sender,sel("tag"));
-    if((shown==OFF&&state==READY)||(shown==ON&&state==STOPPED))toggleBar();
+    if(busy()||quitting||requested)return;
+    if((shown==OFF&&state==READY)||(shown==ON&&state==STOPPED))requested=shown;
 }
 static Obj dockMenu(Obj self,Obj cmd,Obj application){
     Obj menu=N(N(obj("NSMenu"),"init"),"autorelease");
@@ -359,7 +398,7 @@ static Obj dockMenu(Obj self,Obj cmd,Obj application){
     if(state==READY||state==STOPPED){
         Obj item=menuItem(menu,state==READY?"Turn Headphone Relay Off":"Turn Headphone Relay On",state==READY?OFF:ON);
         SET(item,"setAction:",sel("dockSwitch:"));
-        BOOL(item,"setEnabled:",!switching&&!quitting&&(!busy()||job==CHECK));
+        BOOL(item,"setEnabled:",!switching&&!quitting&&!busy());
         divide(menu);
     }
     Obj item=menuItem(menu,"Open Headphone Relay…",0);
@@ -459,7 +498,7 @@ static int panel(void){
     double next=0,verifyAt=0;
     while(!quitting||busy()){
         if(reopen&&!quitting){
-            reopen=false;
+            reopen=false;dismissPopover();
             SET(window,"makeKeyAndOrderFront:",NULL);
             BOOL(app,"activateIgnoringOtherApps:",1);
             if(!busy())refresh();
@@ -470,10 +509,10 @@ static int panel(void){
         if(event)SET(app,"sendEvent:",event);
         if(requested){int action=requested;requested=NONE;dispatch(action);}
         if(busy())pollTask();
-        if(deferredClick&&!busy()&&!quitting){deferredClick=false;toggleBar();}
         bool visible=FN(signed char)(window,sel("isVisible"))||FN(signed char)(window,sel("isMiniaturized"));
         if(!visible&&wasVisible&&state==FRESH)quitting=true;
         wasVisible=visible;
+        visible=visible||popoverShown();
         double now=FN(double)(cls("NSDate"),sel("timeIntervalSinceReferenceDate"));
         if(!busy()&&!quitting&&now>next){
             if(!visible&&!present(RELAY "installed-by-live-airpods")&&state!=FRESH)quitting=true;
@@ -483,7 +522,10 @@ static int panel(void){
                 if((visible&&now>=verifyAt)||present(RELAY "recording-mode")||present(RELAY "Paused.plist")){
                     verifyAt=now+20;refresh();
                 }
-                else if(visible)SET(detail,"setStringValue:",str(route()));
+                else if(visible){
+                    Obj text=str(route());SET(detail,"setStringValue:",text);
+                    if(miniTitle)SET(miniTitle,"setToolTip:",text);
+                }
             }else if((state==DIRECT&&!present(RELAY "recording-mode"))||(state==STOPPED&&!present(RELAY "Paused.plist")))refresh();
         }
         N(app,"updateWindows");N(turn,"drain");
