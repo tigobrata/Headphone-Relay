@@ -6,16 +6,16 @@ export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 umask 077
 cd "${0:A:h}"
 [[ $EUID -ne 0 && $# == 1 && ( $1 == enable || $1 == remove || $1 == check ) ]] || exit 2
-label=local.live-airpods-banner-filter
+label=local.hr-universal-banner-filter
 domain=gui/$(id -u)
 svc="$domain/$label"
 support="$HOME/Library/Application Support"
-dir="$support/Live AirPods Game Mode"
+dir="$support/Headphone Relay Universal Game Mode"
 agent="$HOME/Library/LaunchAgents/$label.plist"
 app="$dir/Live Banner Filter.app"
 exe="$app/Contents/MacOS/BannerGuard"
 receipt="$dir/filter-receipt"
-lock=$(/usr/bin/getconf DARWIN_USER_TEMP_DIR)live-airpods-banner.lock
+lock=$(/usr/bin/getconf DARWIN_USER_TEMP_DIR)hr-universal-banner.lock
 fail(){ print -u2 -r -- "$*"; exit 1; }
 for pathpart in "$support" "$HOME/Library/LaunchAgents" "$dir" "$agent" "$app" "$app/Contents" "$app/Contents/MacOS" "$exe" "$receipt"; do
     [[ ! -L "$pathpart" ]] || fail 'Linked install path. Nothing changed.'
@@ -79,7 +79,7 @@ if [[ $1 == remove ]]; then
     exit 0
 fi
 [[ -d "$dir" && -O "$dir" && -f "$dir/original" ]] || fail 'Finish setup in Headphone Relay first.'
-/bin/launchctl print "$domain/local.live-airpods-game-mode" >/dev/null || fail 'The Game Mode observer is unavailable.'
+/bin/launchctl print "$domain/local.hr-universal-game-mode" >/dev/null || fail 'The Game Mode observer is unavailable.'
 print -r -- '@BANNER@  Live Banner Filter.app/Contents/MacOS/BannerGuard' | /usr/bin/shasum -a 256 -c - >/dev/null || fail 'Unexpected filter executable.'
 /usr/bin/codesign --verify --strict 'Live Banner Filter.app'
 if [[ -e "$app" || -e "$agent" || -e "$receipt" ]] || loaded; then

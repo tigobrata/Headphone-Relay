@@ -3,7 +3,7 @@ set -eu
 setopt pipefail
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 cd "${0:A:h}/Payload"
-svc="gui/$(/usr/bin/id -u)/local.live-airpods-game-mode"
+svc="gui/$(/usr/bin/id -u)/local.hr-universal-game-mode"
 ready=0
 if /bin/launchctl print "$svc" 2>/dev/null | /usr/bin/grep -E '^[[:space:]]*state = running$' >/dev/null; then
     ready=1
@@ -32,7 +32,7 @@ if ! /usr/bin/log show --style compact --info "${window[@]}" --predicate "$predi
     print 'macOS did not grant access to this part of the system log. Link delay unknown.'
 fi
 if ((ready)); then
-    record="$("/usr/bin/getconf" DARWIN_USER_TEMP_DIR)live-audio-gm.state"
+    record="$("/usr/bin/getconf" DARWIN_USER_TEMP_DIR)hr-universal-gm.state"
     if [[ -f "$record" && -O "$record" && ! -L "$record" ]]; then
         /usr/bin/awk -v now="$(/bin/date +%s)" 'NR==1 && $2 ~ /^[0-9]+$/ && now >= $2 && now-$2 <= 15 {sub(/^[0-9]+ [0-9]+ /,""); print "Latest observer update   " $0}' "$record"
     fi

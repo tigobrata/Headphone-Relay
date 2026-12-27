@@ -7,7 +7,7 @@
 	<key>CFBundleExecutable</key>
 	<string>Session</string>
 	<key>CFBundleIdentifier</key>
-	<string>local.live-airpods-game-session</string>
+	<string>local.hr-universal-game-session</string>
 	<key>CFBundleName</key>
 	<string>Live AirPods Game Mode</string>
 	<key>CFBundlePackageType</key>

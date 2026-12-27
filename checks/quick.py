@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile,hashlib,subprocess as sp,sys,fcntl,plistlib,os
 here=Path(__file__).resolve().parent
 src=Path(sys.argv[1]) if len(sys.argv)>1 else (here if (here/'Switch.command').exists() else here.parent/'Kit/Components')
-GM,BF,ST='local.live-airpods-game-mode','local.live-airpods-banner-filter','local.live-airpods-stereo'
+GM,BF,ST='local.hr-universal-game-mode','local.hr-universal-banner-filter','local.hr-universal-stereo'
 def sha(f):return hashlib.sha256(f.read_bytes()).hexdigest()
 def put(f,s,mode=0o755):
     f.parent.mkdir(parents=True,exist_ok=True);f.write_text(s);f.chmod(mode)
@@ -13,9 +13,9 @@ set -eu
 s=$HOME/svc
 print -r -- "$*" >>"$HOME/calls"
 prog(){ case $1 in
- (local.live-airpods-stereo) print -r -- "$HOME/Library/Application Support/Live AirPods/Live AirPods.app/Contents/MacOS/LiveAirPods" ;;
- (local.live-airpods-game-mode) print -r -- "$HOME/Library/Application Support/Live AirPods Game Mode/Watcher" ;;
- (local.live-airpods-banner-filter) print -r -- "$HOME/Library/Application Support/Live AirPods Game Mode/Live Banner Filter.app/Contents/MacOS/BannerGuard" ;;
+ (local.hr-universal-stereo) print -r -- "$HOME/Library/Application Support/Headphone Relay Universal/Live AirPods.app/Contents/MacOS/LiveAirPods" ;;
+ (local.hr-universal-game-mode) print -r -- "$HOME/Library/Application Support/Headphone Relay Universal Game Mode/Watcher" ;;
+ (local.hr-universal-banner-filter) print -r -- "$HOME/Library/Application Support/Headphone Relay Universal Game Mode/Live Banner Filter.app/Contents/MacOS/BannerGuard" ;;
  (*) exit 99 ;;
 esac; }
 case $1 in
@@ -34,9 +34,9 @@ esac
 POWER=r'''#!/bin/zsh -f
 set -eu
 print -r -- "power $1" >>"$HOME/calls"
-a=$HOME/Library/LaunchAgents/local.live-airpods-stereo.plist
-p="$HOME/Library/Application Support/Live AirPods/Paused.plist"
-s=$HOME/svc/local.live-airpods-stereo
+a=$HOME/Library/LaunchAgents/local.hr-universal-stereo.plist
+p="$HOME/Library/Application Support/Headphone Relay Universal/Paused.plist"
+s=$HOME/svc/local.hr-universal-stereo
 case $1 in
  (check) [[ $SCENARIO != badpower ]] ;;
  (off) if [[ -f $a ]]; then /bin/mv "$a" "$p"; fi; /bin/rm -f "$s.loaded"; : >"$s.disabled"; print 'Power: off' ;;
@@ -59,17 +59,18 @@ with tempfile.TemporaryDirectory(prefix="switch & user's ") as root:
     put(home/'codesign','#!/bin/zsh -f\n[[ $SCENARIO != badsign ]]\n')
     (home/'tmp').mkdir();svc=home/'svc';svc.mkdir()
     sup=home/'Library/Application Support';agents=home/'Library/LaunchAgents';agents.mkdir(parents=True)
-    d=sup/'Live AirPods';exe=d/'Live AirPods.app/Contents/MacOS/LiveAirPods';put(exe,'monitor')
-    (exe.parents[1]/'Info.plist').write_bytes(plistlib.dumps({'CFBundleShortVersionString':'0.3.2'}))
+    d=sup/'Headphone Relay Universal';exe=d/'Live AirPods.app/Contents/MacOS/LiveAirPods';put(exe,'monitor')
+    (exe.parents[1]/'Info.plist').write_bytes(plistlib.dumps({'CFBundleShortVersionString':'0.4.0'}))
     policy=kit/'Optional/Live AirPods Game Mode/Payload/Policy.sh'
     put(policy,'#!/bin/sh\necho false false\n')
-    beat=home/'tmp/live-audio-gm.state'
+    put(policy.parent/'Watcher','watcher')
+    beat=home/'tmp/hr-universal-gm.state'
     def heartbeat(pid=4242,age=0):
         import time
         beat.write_text(f'{pid} {int(time.time())-age} Idle. No Game Mode request.\n')
     heartbeat()
     base=agents/(ST+'.plist');base.write_bytes(plistlib.dumps({'Label':ST,'ProgramArguments':[str(exe)]}))
-    gm=sup/'Live AirPods Game Mode';watcher=gm/'Watcher';put(watcher,'watcher')
+    gm=sup/'Headphone Relay Universal Game Mode';watcher=gm/'Watcher';put(watcher,'watcher')
     (gm/'Live Session.app/Contents/MacOS').mkdir(parents=True)
     (gm/'original').write_text('true false\n')
     launch=gm/'Launch.plist';launch.write_bytes(plistlib.dumps({'Label':GM,'ProgramArguments':[str(watcher),str(gm/'Live Session.app')]}))
@@ -79,7 +80,7 @@ with tempfile.TemporaryDirectory(prefix="switch & user's ") as root:
     bfa=agents/(BF+'.plist');bfa.write_bytes(plistlib.dumps({'Label':BF,'ProgramArguments':[str(guard),'--login']}))
     freceipt=gm/'filter-receipt';freceipt.write_text(f'{sha(guard)}  {guard}\n{sha(bfa)}  {bfa}\n')
     for l in (ST,GM,BF):(svc/(l+'.loaded')).touch()
-    sw=sup/'Headphone Relay Switch';mark=sw/'paused';calls=home/'calls'
+    sw=sup/'Headphone Relay Universal Switch';mark=sw/'paused';calls=home/'calls'
     hashes={f:sha(f) for f in [gma,bfa,launch,gm/'original',freceipt,guard,watcher]}
     def run(arg,want,rc=0,scenario=''):
         if calls.exists():calls.unlink()
@@ -90,6 +91,26 @@ with tempfile.TemporaryDirectory(prefix="switch & user's ") as root:
     def st(l):return (svc/(l+'.loaded')).exists(),(svc/(l+'.disabled')).exists()
     run('check','on');run('bad','unknown',2);run('check','unknown',2,'badsign');run('check','unknown',2,'badpower')
     print('PASS • check reports on, refuses bad action, signature and power preflight failures')
+    info=exe.parents[1]/'Info.plist'
+    saved=info.read_bytes()
+    info.write_bytes(plistlib.dumps({'CFBundleShortVersionString':'0.3.2'}))
+    locked=snap()
+    for arg in ('check','on','off','setup'):
+        assert not run(arg,'unknown',6) and snap()==locked
+    info.write_bytes(saved)
+    for partial in (sup/'Live AirPods/auto-recording',sup/'Live AirPods/recording-mode',
+                    sup/'Live AirPods Game Mode/original',sup/'Live AirPods Game Mode/Watcher',
+                    agents/'local.live-airpods-game-mode.plist',agents/'local.headphonerelay.panel.plist'):
+        put(partial,'preserve')
+        snap_before=snap()
+        for arg in ('check','on','off','setup'):
+            assert not run(arg,'unknown',6) and snap()==snap_before and partial.read_text()=='preserve'
+        partial.unlink()
+    put(policy.parent/'Watcher','different')
+    run('check','setup',4)
+    assert 'power' not in run('setup','unknown',6)
+    put(policy.parent/'Watcher','watcher')
+    print('PASS • stable services protected and mismatched helper refused')
     heartbeat(4243);run('check','setup',4)
     heartbeat(age=60);run('check','setup',4)
     heartbeat()
@@ -112,7 +133,7 @@ with tempfile.TemporaryDirectory(prefix="switch & user's ") as root:
     (svc/(GM+'.loaded')).write_text('/elsewhere/Other\n')
     assert 'power' not in run('off','unknown',2);assert snap()==s0
     (svc/(GM+'.loaded')).write_text('')
-    lock=home/'tmp/live-airpods-lifecycle.lock'
+    lock=home/'tmp/hr-universal-lifecycle.lock'
     with open(lock,'a') as held:
         fcntl.lockf(held,fcntl.LOCK_EX|fcntl.LOCK_NB)
         assert 'power' not in run('off','unknown',2);assert snap()==s0

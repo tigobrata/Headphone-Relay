@@ -3,21 +3,21 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDisplayName</key>
-	<string>Headphone Relay</string>
+	<string>Headphone Relay Universal</string>
 	<key>CFBundleExecutable</key>
 	<string>LiveAirPodsSetup</string>
 	<key>CFBundleIconFile</key>
 	<string>Mark.icns</string>
 	<key>CFBundleIdentifier</key>
-	<string>local.headphonerelay.panel</string>
+	<string>local.headphonerelay.universal</string>
 	<key>CFBundleName</key>
-	<string>Headphone Relay</string>
+	<string>Headphone Relay Universal</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.3.6</string>
+	<string>0.4.0</string>
 	<key>CFBundleVersion</key>
-	<string>36</string>
+	<string>40</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>15.0</string>
 	<key>NSHighResolutionCapable</key>

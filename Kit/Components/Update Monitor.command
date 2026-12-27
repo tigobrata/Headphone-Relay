@@ -5,7 +5,7 @@ set -eu
 setopt pipefail
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 umask 077
-recording="$HOME/Library/Application Support/Live AirPods/recording-mode"
+recording="$HOME/Library/Application Support/Headphone Relay Universal/recording-mode"
 if [[ -e "$recording" || -L "$recording" ]]; then
     print -ru2 -- 'Finish recording and choose Restore in Headphone Relay first.'
     exit 2
@@ -14,7 +14,7 @@ cd "${0:A:h}"
 print -r -- '@MONITOR@  Live AirPods.app/Contents/MacOS/LiveAirPods' | /usr/bin/shasum -a 256 -c - >/dev/null || exit 2
 [[ $# == 0 || ( $# == 1 && $1 == --check ) ]] || exit 2
 if (( $# == 0 )); then
-    lock="$(/usr/bin/getconf DARWIN_USER_TEMP_DIR)live-airpods-lifecycle.lock"
+    lock="$(/usr/bin/getconf DARWIN_USER_TEMP_DIR)hr-universal-lifecycle.lock"
     zmodload zsh/system
     if [[ -e "$lock" || -L "$lock" ]]; then
         [[ -f "$lock" && -O "$lock" && ! -L "$lock" && "$(/usr/bin/stat -f %l "$lock")" == 1 ]] || exit 2
@@ -26,14 +26,14 @@ fi
 /bin/zsh -f ./Power.command check >/dev/null
 err(){ print -u2 -r -- "$*"; exit 1; }
 dom=gui/$(id -u)
-label=local.live-airpods-stereo
+label=local.hr-universal-stereo
 svc="$dom/$label"
-dir="$HOME/Library/Application Support/Live AirPods"
+dir="$HOME/Library/Application Support/Headphone Relay Universal"
 agent="$HOME/Library/LaunchAgents/$label.plist"
 stamp="$dir/installed-by-live-airpods"
 dest="$dir/Live AirPods.app"
 bin="$dest/Contents/MacOS/LiveAirPods"
-file=$(/usr/bin/getconf DARWIN_USER_TEMP_DIR)live-airpods-monitor.state
+file=$(/usr/bin/getconf DARWIN_USER_TEMP_DIR)hr-universal-monitor.state
 incoming="$PWD/Live AirPods.app"
 for filepart in "$dir" "$agent" "$stamp" "$dest" "$bin" "$incoming" "$file"; do
     [[ -e "$filepart" && -O "$filepart" && ! -L "$filepart" ]] || err 'Install an earlier version first or use Install.command for a new installation.'
@@ -43,7 +43,7 @@ done
 /usr/bin/codesign --verify --strict --all-architectures "$dest"
 /usr/bin/codesign --verify --strict --all-architectures "$incoming"
 [[ "$(/usr/bin/plutil -extract CFBundleIdentifier raw "$incoming/Contents/Info.plist")" == "$label" &&
-   "$(/usr/bin/plutil -extract CFBundleShortVersionString raw "$incoming/Contents/Info.plist")" == 0.3.2 ]] || err 'Missing update.'
+   "$(/usr/bin/plutil -extract CFBundleShortVersionString raw "$incoming/Contents/Info.plist")" == 0.4.0 ]] || err 'Missing update.'
 if /usr/bin/cmp -s "$bin" "$incoming/Contents/MacOS/LiveAirPods"; then print 'Already updated.'; exit 0; fi
 [[ "$(/usr/bin/plutil -extract CFBundleShortVersionString raw "$dest/Contents/Info.plist")" == (0.2.[012]|0.3.0) ]] || err 'Only 0.2.0, 0.2.1, 0.2.2 or 0.3.0 can be updated by this kit.'
 idle(){
@@ -57,7 +57,7 @@ idle(){
 idle || err 'Stop Live playback and allow effects to fade. No changes were made.'
 if [[ $# == 1 && "$1" == --check ]]; then print 'Stopped and ready.'; exit 0; fi
 [[ $# == 0 ]] || err 'Unsupported option.'
-safe=$(/usr/bin/mktemp -d "$dir/Before-0.3.2.XXXXXXXX")
+safe=$(/usr/bin/mktemp -d "$dir/Before-0.4.0.XXXXXXXX")
 /usr/bin/ditto "$incoming" "$safe/New.app"
 /usr/bin/codesign --verify --strict --all-architectures "$safe/New.app"
 /bin/cp "$stamp" "$safe/receipt"
@@ -109,7 +109,7 @@ for i in {1..60}; do
     pid=$(/bin/launchctl print "$svc" 2>/dev/null | /usr/bin/awk '$1 == "pid" && $2 == "=" {print $3;exit}') || pid=''
     if [[ "$pid" == <-> && -f "$file" ]] && /usr/bin/grep -Eq "^$pid (idle, AirPods released|playing|awaiting stereo AirPods|paused for handoff|awaiting Live)$" "$file"; then
         trap - EXIT INT TERM HUP
-        print 'Monitor 0.3.2 is running. Live, audio device choices, and project files were left alone.'
+        print 'Monitor 0.4.0 is running. Live, audio device choices, and project files were left alone.'
         print 'Saved the earlier monitor in' "$safe"
         exit 0
     fi

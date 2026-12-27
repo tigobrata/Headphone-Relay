@@ -25,12 +25,4 @@ static int front_pid(void){
     int pid=app?((int(*)(Obj,Obj))msg)(app,sel("processIdentifier")):0;
     drain(p);return pid;
 }
-static bool live_foreground(U bh,int pid){
-    U ps[512],count=ids(SYSTEM,'prs#',GLOBAL,ps,512);
-    for(U i=0;i<count&&pid>1;i++){
-        U q=ps[i];char bundle[256];
-        if(integer(q,'ppid')==(U)pid&&integer(q,'piro')&&targets(q,bh,OUTPUT)&&
-           strprop(q,'pbid',bundle,sizeof bundle)&&!strcmp(bundle,"com.ableton.live"))return true;
-    }
-    return false;
-}
+static bool live_foreground(U bh,int pid){return focused_source(bh,pid);}

@@ -49,12 +49,13 @@ static bool monitor_on(U sink,int pid){
     for(U i=0;i<count;i++){
         U q=ps[i];char bundle[256];
         if(integer(q,'ppid')==(U)pid && integer(q,'piro') && targets(q,sink,OUTPUT)
-          && strprop(q,'pbid',bundle,sizeof bundle)&&!strcmp(bundle,"local.live-airpods-stereo"))return true;
+          && strprop(q,'pbid',bundle,sizeof bundle)&&!strcmp(bundle,"local.hr-universal-stereo"))return true;
     }
     return false;
 }
 static Checks snapshot(const char *state,const char *pause,Stream *x){
     Checks result={0};
+    refresh_source_choice(); /* Start of each watcher pass, observe and check. */
     result.released=access(pause,F_OK)==0;
     if(result.released||!(result.fresh=read_playing(state,x)))return result;
     result.warm=x->warm;

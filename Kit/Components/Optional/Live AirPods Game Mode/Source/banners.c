@@ -15,6 +15,7 @@
 #include <sys/event.h>
 #include <sys/stat.h>
 #include <sys/file.h>
+#include "audio.h"
 typedef void *Ref;
 typedef uint64_t U64;
 typedef struct {int ours,other,nc,frontLive;} Apps;
@@ -47,6 +48,7 @@ static int mode(void){
     return notify_get_state(token,&s)?-1:(s!=0);
 }
 static bool load(void){
+    if(!load_audio())return false;
     if(!dlopen("/System/Library/Frameworks/AppKit.framework/AppKit",RTLD_NOW|RTLD_GLOBAL)||
        !dlopen("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices",RTLD_NOW|RTLD_GLOBAL))return false;
 #define GET(v,n) if(!(v=dlsym(RTLD_DEFAULT,n)))return false
@@ -61,9 +63,9 @@ static bool load(void){
 #undef GET
     const char *home=getenv("HOME");
     if(!home||!confstr(_CS_DARWIN_USER_TEMP_DIR,root,sizeof root))return false;
-    return snprintf(watcher,sizeof watcher,"%s/Library/Application Support/Live AirPods Game Mode/Watcher",home)<(int)sizeof watcher &&
-           snprintf(session,sizeof session,"%s/Library/Application Support/Live AirPods Game Mode/Live Session.app/Contents/MacOS/Session",home)<(int)sizeof session &&
-           snprintf(state,sizeof state,"%slive-audio-gm.state",root)<(int)sizeof state;
+    return snprintf(watcher,sizeof watcher,"%s/Library/Application Support/Headphone Relay Universal Game Mode/Watcher",home)<(int)sizeof watcher &&
+           snprintf(session,sizeof session,"%s/Library/Application Support/Headphone Relay Universal Game Mode/Live Session.app/Contents/MacOS/Session",home)<(int)sizeof session &&
+           snprintf(state,sizeof state,"%shr-universal-gm.state",root)<(int)sizeof state;
 }
 static bool same(int pid,const char *path){
     char s[4096];return pid>1&&proc_pidpath(pid,s,sizeof s)>0&&!strcmp(s,path);
@@ -74,10 +76,13 @@ static bool flag(Ref bundle,const char *key){
     return CALL(bool,val,0)(val,sel("boolValue"));
 }
 static Apps apps(void){
+    refresh_source_choice(); /* Each scan, including the revalidation right before Close. */
     Ref w=OBJ(cls("NSWorkspace"),"sharedWorkspace");
     runLoop(*defaultMode,0.002,0); /* NSWorkspace updates its app list on the main run loop. */
     Ref list=OBJ(w,"runningApplications");Apps a={0};
-    a.frontLive=!strcmp(utf(OBJ(OBJ(w,"frontmostApplication"),"bundleIdentifier")),"com.ableton.live");
+    Ref front=OBJ(w,"frontmostApplication");
+    int frontPid=front?CALL(int,front,0)(front,sel("processIdentifier")):0;
+    a.frontLive=focused_source(source_device(),frontPid);
     long n=NUMBER(list,"count");
     if(n<=0||n>2500){a.other=1;return a;}
     for(long i=0;i<n;i++){
@@ -85,7 +90,7 @@ static Apps apps(void){
         const char *bid=utf(OBJ(p,"bundleIdentifier"));
         int pid=CALL(int,p,0)(p,sel("processIdentifier"));
         if(!strcmp(bid,"com.apple.notificationcenterui")){a.nc=pid;continue;}
-        if(!strcmp(bid,"local.live-airpods-game-session")&&same(pid,session)){a.ours++;continue;}
+        if(!strcmp(bid,"local.hr-universal-game-session")&&same(pid,session)){a.ours++;continue;}
         Ref url=OBJ(p,"bundleURL");if(!url)continue;
         Ref b=ARG(cls("NSBundle"),"bundleWithURL:",url);if(!b)continue;
         const char *cat=utf(ARG(b,"objectForInfoDictionaryKey:",str("LSApplicationCategoryType")));
@@ -220,7 +225,7 @@ int main(int argc,char **argv){
     }else if(argc!=1)return 2;
     if(!trusted()){drain(p);return 3;}
     drain(p);
-    char file[PATH_MAX];if(snprintf(file,sizeof file,"%slive-airpods-banner.lock",root)>=(int)sizeof file)return 4;
+    char file[PATH_MAX];if(snprintf(file,sizeof file,"%shr-universal-banner.lock",root)>=(int)sizeof file)return 4;
     int lock=open(file,O_RDWR|O_NOFOLLOW|O_CREAT|O_CLOEXEC,0600);
     struct stat chk;
     if(lock<0||fstat(lock,&chk)||!S_ISREG(chk.st_mode)||chk.st_nlink!=1||

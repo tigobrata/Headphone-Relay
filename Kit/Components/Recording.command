@@ -6,7 +6,7 @@ export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 umask 077
 cd "${0:A:h}"
 [[ $EUID != 0 && $# == 1 && ( $1 == restore || $1 == recover ) ]] || exit 2
-lock=$(/usr/bin/getconf DARWIN_USER_TEMP_DIR)live-airpods-lifecycle.lock
+lock=$(/usr/bin/getconf DARWIN_USER_TEMP_DIR)hr-universal-lifecycle.lock
 zmodload zsh/system
 if [[ -e "$lock" || -L "$lock" ]]; then
     [[ -O "$lock" && -f "$lock" && ! -L "$lock" && "$(/usr/bin/stat -f %l "$lock")" == 1 ]] || exit 2

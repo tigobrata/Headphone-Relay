@@ -10,13 +10,13 @@ die(){ print -u2 -r -- "$*"; exit 1; }
 [[ $EUID -ne 0 ]] || die 'Run as the signed-in user. macOS will request approval only for the two settings.'
 [[ $# == 1 && ( $1 == enable || $1 == undo || $1 == check ) ]] || die 'Choose Set Up in Headphone Relay, or Settings → Maintenance → Reset setup.'
 action=$1
-label=local.live-airpods-game-mode
+label=local.hr-universal-game-mode
 domain=gui/$(/usr/bin/id -u)
 service="$domain/$label"
 support="$HOME/Library/Application Support"
 agents="$HOME/Library/LaunchAgents"
-base="$support/Live AirPods/Live AirPods.app"
-dir="$support/Live AirPods Game Mode"
+base="$support/Headphone Relay Universal/Live AirPods.app"
+dir="$support/Headphone Relay Universal Game Mode"
 agent="$agents/$label.plist"
 orig="$dir/original"
 stamp="$dir/receipts"
@@ -117,7 +117,7 @@ fi
 # Power.command check must report exactly a parked login item and a stopped monitor.
 baseReady(){
     local out
-    if /bin/launchctl print "$domain/local.live-airpods-stereo" >/dev/null 2>&1; then return 0; fi
+    if /bin/launchctl print "$domain/local.hr-universal-stereo" >/dev/null 2>&1; then return 0; fi
     [[ ${payload:t} == Payload && ${payload:h:t} == 'Live AirPods Game Mode' && ${payload:h:h:t} == Optional &&
        ${payload:h:h:h:t} == Components && -f "$power" && ! -L "$power" ]] || return 1
     out=$(/bin/zsh -f "$power" check </dev/null) || return 1
@@ -136,7 +136,7 @@ print -r -- '@WATCHER@  Watcher' | /usr/bin/shasum -a 256 -c - >/dev/null || die
 print -r -- '@SESSION@  Live Session.app/Contents/MacOS/Session' | /usr/bin/shasum -a 256 -c - >/dev/null || die 'Unexpected Game Mode payload.'
 /usr/bin/codesign --verify --strict Watcher
 /usr/bin/codesign --verify --strict "$app"
-[[ -x "$base/Contents/MacOS/LiveAirPods" && "$(/usr/bin/plutil -extract CFBundleShortVersionString raw "$base/Contents/Info.plist")" == (0.2.[012]|0.3.0|0.3.2) ]] ||
+[[ -x "$base/Contents/MacOS/LiveAirPods" && "$(/usr/bin/plutil -extract CFBundleShortVersionString raw "$base/Contents/Info.plist")" == 0.4.0 ]] ||
     die 'Choose Set Up in Headphone Relay first. Game Mode observes the audio monitor.'
 baseReady || die 'The Live AirPods monitor is neither running nor verified as off. Nothing was changed. Choose Set Up in Headphone Relay.'
 savedOnly=0
@@ -213,7 +213,7 @@ pl="$stage/Launch.plist"
 /usr/bin/plutil -lint "$pl" >/dev/null
 (cd "$stage" && /usr/bin/shasum -a 256 original Launch.plist >receipts)
 if (( savedOnly )); then
-    saved=$(/usr/bin/mktemp -d "$support/Headphone Relay Saved Versions.XXXXXXXX")
+    saved=$(/usr/bin/mktemp -d "$support/Headphone Relay Universal Saved Versions.XXXXXXXX")
     /bin/mv -n "$dir" "$saved/Game Mode" || die 'Could not preserve saved versions.'
     print -r -- "Kept the earlier backups in $saved."
 fi
@@ -241,5 +241,5 @@ if ! startAddon; then
     stopAddon && change undo && retire || die 'Setup did not finish and Game Mode is not enabled. Choose Settings → Maintenance → Reset setup to finish restoring.'
     die 'Could not start the Game Mode observer. The two settings were restored. Choose Set Up to try again.'
 fi
-print 'Game Mode is enabled and starts at login. Play in Live with stereo AirPods selected.'
+print 'Game Mode is enabled and starts at login. Play through Headphone Relay with stereo AirPods selected.'
 print 'Settings → Maintenance → Reset setup restores the original two preferences.'

@@ -4,7 +4,7 @@ set -eu
 setopt pipefail
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 umask 077
-dir="$HOME/Library/Application Support/Live AirPods"
+dir="$HOME/Library/Application Support/Headphone Relay Universal"
 pref="$dir/prefer-internal-mic"
 [[ $EUID -ne 0 && $# == 1 && -d "$dir" && -O "$dir" && ! -L "$dir" && ! -L "$pref" ]] || exit 2
 if [[ -e "$pref" ]]; then

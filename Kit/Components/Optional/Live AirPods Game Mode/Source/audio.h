@@ -17,6 +17,7 @@
 #include <fcntl.h>
 #include <errno.h>
 #include <limits.h>
+#include "../../../Source/app_choice.h"
 typedef uint32_t U;
 typedef uint64_t Q;
 typedef int32_t Status;
@@ -85,20 +86,5 @@ static bool targets(U proc,U dev,U scope){
     for(U j=0;j<n;j++)if(devs[j]==dev)return true;
     return false;
 }
-enum { FREE, LIVE, BUSY, UNSAFE };
-static int source_state(U dev){
-    if(!dev||integer(SYSTEM,'dIn ')==dev||integer(SYSTEM,'dOut')==dev||integer(SYSTEM,'sOut')==dev
-        ||!integer(dev,'livn')||!stereo(dev,INPUT)||!(rate(dev)==48000||rate(dev)==44100))return UNSAFE;
-    U ps[512],n=ids(SYSTEM,'prs#',GLOBAL,ps,512);
-    if(!n)return UNSAFE;
-    bool live=false;
-    for(U j=0;j<n;j++){
-        U q=ps[j];if(integer(q,'ppid')==(U)getpid())continue;
-        if(!integer(q,'piro')||!targets(q,dev,OUTPUT))continue;
-        char bid[256];
-        if(!strprop(q,'pbid',bid,sizeof bid)||strcmp(bid,"com.ableton.live"))return BUSY;
-        live=true;
-    }
-    return live?LIVE:FREE;
-}
+#include "../../../Source/app_route.h"
 static Q nanos(void){struct timespec t;clock_gettime(CLOCK_MONOTONIC,&t);return (Q)t.tv_sec*1000000000+t.tv_nsec;}

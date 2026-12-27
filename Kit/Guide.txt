@@ -1,8 +1,8 @@
-Headphone Relay    /    Quick start
+Headphone Relay Universal    /    0.4.0 experimental
 
 INSTALL
 
-Open the Headphone Relay ZIP and drag Headphone Relay into Applications. Launch it there. No build tools or Terminal commands are required.
+This is a test build for a clean installation. Keep your current relay if you rely on it. The preview has separate helpers and a separate output. It still shares BlackHole and the Mac’s Game Mode settings, so it refuses an existing stable installation. Do not try to run both. To test on a clean Mac, unzip Headphone Relay Universal and move it to Applications.
 
 This free beta has an ad hoc signature. Apple has not verified the developer or notarized the app. If macOS cannot verify the developer, proceed only if you trust this download. After trying to open it, follow Apple’s guidance in System Settings → Privacy & Security → Open Anyway. Do not ignore a damage or malware warning. Leave Gatekeeper enabled.
 
@@ -10,27 +10,23 @@ https://support.apple.com/en-us/102445
 
 SET UP ONCE
 
-Use an Apple silicon Mac running macOS 15 or later. Ableton Live can run under Rosetta. Install BlackHole 2ch from Existential Audio and reserve it for Live. Keep your usual Mac input and output devices. Never add speakers to Live AirPods.
+Use an Apple silicon Mac running macOS 15 or later. Install BlackHole 2ch from Existential Audio and reserve it for this app. Never add speakers to the relay output. Neither BlackHole nor Headphone Relay should be the Mac sound, alert or microphone device.
 
 Stop playback and open Headphone Relay → Set Up. Approve Game Mode. If macOS asks for microphone access, allow Live AirPods to read the BlackHole virtual input. The relay never opens a physical microphone. If you skip approval, return to Set Up to finish.
 
-In Ableton Live → Settings → Audio, use these settings.
+Select your stereo AirPods in Mac Sound. Start at a low volume. In one app’s audio settings choose Headphone Relay as the stereo output. For a music project, use channels 1/2. Our test setting was 48 kHz and 512 samples. Keep your existing buffer if your project needs it. You can close the relay window.
 
-    Audio Output Device     Live AirPods (0 In, 2 Out)
-    Sample Rate             48,000 Hz
-    Buffer Size             512 samples
-    Main output             1/2
-    Audio Input Device      No Device for playback only
+Settings → Source App → Automatic follows the app using this output. To restrict it, choose Limit to One App and select the installed app. This restriction does not redirect an app’s output. Return to Automatic to clear it. A helper process can have a different identity. Use Automatic if a restriction blocks sound.
 
-Select your stereo AirPods in Mac Sound. Start at a low volume. You can close the window.
+This preview needs an app with its own Core Audio output setting and an identifiable audio process. Different apps writing to the bus at the same time will block it. Multiple instances of one app may mix. Keep screen recorders, calls and other audio off BlackHole.
 
 ONE SWITCH
 
 Click the headphones in the Mac menu bar to see Headphone Relay’s status. The icon opens a small panel and leaves playback alone. Use the switch inside to turn the relay on or off. Hover over the name for playback details or right-click the menu bar icon to open the full app. If the menu bar is crowded, right-click Headphone Relay in the Dock and choose Turn Headphone Relay Off or On. Click the Dock icon to open the window. Closing the window keeps both controls available. They return at login after setup in Applications. Quitting the app leaves your audio choice in place. Reopen Headphone Relay in Applications to bring the controls back.
 
-On starts the monitor and Game Mode helper at login. When you play through stereo AirPods, the helper requests Game Mode automatically. The panel shows when macOS reports Game Mode. Actual Bluetooth delay varies. An active stream stays ready for short pauses while you edit in Live. The Game Mode request may stay active longer while Live remains in front.
+On starts the monitor and Game Mode helper at login. When you play through stereo AirPods, the helper requests Game Mode automatically. The panel shows when macOS reports Game Mode. Actual Bluetooth delay varies. An active stream stays ready for short pauses while you edit. The Game Mode request may stay active longer while the source app remains in front.
 
-Off stops the monitor and helpers across logins. Live stays silent on this output until you turn it back on. To listen elsewhere, explicitly select another output in Live.
+Off stops the monitor and helpers across logins. The source stays silent on this output until you turn it back on. To listen elsewhere, explicitly select another output in the source app.
 
 PHONE AND VOICE
 
@@ -38,11 +34,11 @@ Select the AirPods on your iPhone if necessary. When the headphones leave the Ma
 
 SCREEN RECORDING
 
-Keep listening. The relay checks for macOS system audio capture and, when safe, switches Live to a single direct route on your selected stereo AirPods. This avoids mixing the monitor with the original signal. It restores the relay after capture. No recorder setting in Headphone Relay is required.
+Keep listening. The relay checks for macOS system audio capture and, when safe, switches the source app to a single direct route on your selected stereo AirPods. This avoids mixing the monitor with the original signal. It restores the relay after capture. No recorder setting in Headphone Relay is required.
 
 For important takes, start recording before pressing Play. Allow a moment for the route to settle. The panel shows “Recording · One audio path” after verification. The switch can cause a short gap or overlap if playback is already running. The direct path can hold the AirPods during capture. Game Mode requests may stop and latency can increase until normal monitoring resumes.
 
-This works only for a recognized macOS system audio session with Live on the dedicated 48 kHz device and the selected stereo AirPods at 48 kHz. A microphone, an unknown tap or another app reading BlackHole is insufficient to identify a compatible recorder. The relay leaves unrelated routes alone. A hidden or unsupported capture can still record both paths. If you can select apps in your recorder, capture Live alone and avoid a second system or BlackHole track. Always check a short take.
+This works only for a recognized macOS system audio session with the source app on the dedicated 48 kHz device and the selected stereo AirPods at 48 kHz. A microphone, an unknown tap or another app reading BlackHole is insufficient to identify a compatible recorder. The relay leaves unrelated routes alone. A hidden or unsupported capture can still record both paths. If you can select apps in your recorder, capture the source app alone and avoid a second system or BlackHole track. Always check a short take.
 
 PERMISSIONS AND RECOVERY
 
@@ -52,4 +48,4 @@ Settings → Preferences contains two optional permissions. Prefer Mac microphon
 
 If a recording transition was interrupted, stop recording and playback. Reconnect the original AirPods, check BlackHole and choose Settings → Maintenance → Recover interrupted recording if offered. For a route left over from an older version, choose Restore. If the device is missing, recover the receipt, reset setup and run Set Up again.
 
-To uninstall, stop recording and playback. Select another output in every Live window, then choose Settings → Maintenance → Uninstall Headphone Relay. Keep any backup until you have confirmed the result. Live projects and BlackHole stay in place.
+To uninstall, stop recording and playback. Select another output in every app using the output, then choose Settings → Maintenance → Uninstall Headphone Relay. Keep any backup until you have confirmed the result. Your projects and BlackHole stay in place.

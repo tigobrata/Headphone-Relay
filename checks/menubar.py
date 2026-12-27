@@ -10,12 +10,12 @@ with tempfile.TemporaryDirectory(prefix="panel & user's ") as temp:
     agents=home/'Library/LaunchAgents'
     agents.mkdir(parents=True)
     env={'HOME':str(home),'PATH':'/usr/bin:/bin:/usr/sbin:/sbin'}
-    app=home/'Applications/Headphone Relay.app'
+    app=home/'Applications/Headphone Relay Universal.app'
     cmd=app/'Contents/Resources/Kit/Components/MenuBar.zsh'
     cmd.parent.mkdir(parents=True)
     exe=app/'Contents/MacOS/LiveAirPodsSetup'
     exe.parent.mkdir();exe.touch(mode=0o755)
-    name='local.headphonerelay.panel'
+    name='local.headphonerelay.universal'
     info=app/'Contents/Info.plist';info.write_bytes(plistlib.dumps({'CFBundleIdentifier':name}))
     entry=agents/(name+'.plist')
     cmd.write_text(code.replace('/usr/bin/codesign','/usr/bin/true'))

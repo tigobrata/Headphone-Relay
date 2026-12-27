@@ -7,7 +7,7 @@ set -eu
 setopt pipefail
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 umask 077
-recording="$HOME/Library/Application Support/Live AirPods/recording-mode"
+recording="$HOME/Library/Application Support/Headphone Relay Universal/recording-mode"
 if [[ -e "$recording" || -L "$recording" ]]; then
     print -ru2 -- 'Finish recording and choose Restore in Headphone Relay first.'
     exit 2
@@ -18,20 +18,20 @@ mode=$1
 [[ $EUID != 0 && $UID == $EUID ]] || err 'Run as the signed-in user.'
 [[ $HOME == /?* && $HOME != */ && $HOME != *$'\n'* && $HOME != *\\* && -d $HOME && -O $HOME ]] ||
     err 'Unsupported home folder. Nothing was changed.'
-label=local.live-airpods-stereo
+label=local.hr-universal-stereo
 dom=gui/$UID
 svc=$dom/$label
 lib=$HOME/Library
 agents=$lib/LaunchAgents
-dir="$lib/Application Support/Live AirPods"
+dir="$lib/Application Support/Headphone Relay Universal"
 agent=$agents/$label.plist
 parked=$dir/Paused.plist
 receipt=$dir/installed-by-live-airpods
 app="$dir/Live AirPods.app"
 exe=$app/Contents/MacOS/LiveAirPods
 tmp=$(/usr/bin/getconf DARWIN_USER_TEMP_DIR)
-pause=${tmp}live-airpods-monitor.pause
-state=${tmp}live-airpods-monitor.state
+pause=${tmp}hr-universal-monitor.pause
+state=${tmp}hr-universal-monitor.state
 states='connecting recording|recording direct|check recording route|retrying|paused for handoff|yielding to headset microphone|awaiting stereo AirPods|awaiting Live|shared bus blocked|check BlackHole|virtual input unavailable|output changed|playing|idle, AirPods released'
 changed='The Live AirPods installation is missing or has changed. Nothing was changed.'
 here(){ [[ -e $1 || -L $1 ]]; }

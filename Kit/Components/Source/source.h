@@ -6,8 +6,10 @@ static pthread_t receiverThread;
 static _Atomic bool stoppingSource;
 static int read_virtual(void){
     if(!accept_bridge())return 1;
+    refresh_source_choice(); /* Main thread of the reader, never the receive callback. */
     U bh=source_device(),bus=find_bus();
-    if(!private_bus(bus,bh)||source_state(bh)!=LIVE||!integer(bus,'gone'))return 2;
+    char original[HR_ID_SIZE];U pid=0;
+    if(!private_bus(bus,bh)||source_owner(bh,original,&pid)!=LIVE||!integer(bus,'gone'))return 2;
     Client src={0};
     signal(SIGTERM,finish);signal(SIGINT,finish);
     signalFD=3;inID=bh;inHz=rate(bh);
@@ -16,7 +18,10 @@ static int read_virtual(void){
     while(!done&&parent>1&&parent==getppid()&&!bridge->invalid){
         struct pollfd s={.fd=3,.events=POLLIN};
         int r=poll(&s,1,160);
-        if(r>0||(r<0&&errno!=EINTR)||source_state(bh)!=LIVE||!integer(bus,'gone'))break;
+        if(r>0||(r<0&&errno!=EINTR))break;
+        refresh_source_choice();
+        char active[HR_ID_SIZE];
+        if(source_owner(bh,active,&pid)!=LIVE||strcmp(active,original)||!integer(bus,'gone'))break;
     }
     stop_client(&src);detach_bridge();close(3);return 0;
 }

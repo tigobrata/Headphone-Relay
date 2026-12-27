@@ -64,29 +64,29 @@ static int present(const char *relative){
     char f[PATH_MAX];
     return snprintf(f,sizeof f,"%s/%s",base,relative)<sizeof f&&!lstat(f,&s);
 }
-#define RELAY "Library/Application Support/Live AirPods/"
-#define ADDON "Library/Application Support/Live AirPods Game Mode/"
-#define AGENT "Library/LaunchAgents/local.live-airpods-"
+#define RELAY "Library/Application Support/Headphone Relay Universal/"
+#define ADDON "Library/Application Support/Headphone Relay Universal Game Mode/"
+#define AGENT "Library/LaunchAgents/local.hr-universal-"
 #define GM "./Optional/Live AirPods Game Mode/"
 enum Action { NONE,CHECK,ON,OFF,SETUP,HANDOFF,FINISH,RECOVER,MIC,NOMIC,
-              FILTER,NOFILTER,PERMISSION,REPORT,RESET,REMOVE,HELP,DRIVER,SETTINGS,COUNT };
+              FILTER,NOFILTER,PERMISSION,REPORT,RESET,REMOVE,HELP,DRIVER,SETTINGS,PINAPP,AUTOAPP,COUNT };
 enum Status { LOOKING,FRESH,INCOMPLETE,READY,STOPPED,DIRECT,ERROR_STATE };
 static enum Status state=LOOKING;
 static const struct { char *script,*arg;const char *action,*explanation; } commands[COUNT]={
  [CHECK]={"./Switch.command","check"},
  [ON]={"./Switch.command","on"},[OFF]={"./Switch.command","off"},
- [SETUP]={"./Install.command",NULL,"Set Up","Stop playback and install BlackHole 2ch first. Leave your Mac input and output on normal devices.\n\nThe menu bar switch and audio services start at login. Allow microphone access for the BlackHole virtual input. During supported screen recordings, Live can switch directly to AirPods.\n\nApprove Game Mode once. This lets games run in Game Mode in the background or outside full screen for everyone on this Mac, even with Relay off. It can slow other apps. Reset Setup restores both settings."},
+ [SETUP]={"./Install.command",NULL,"Set Up","Experimental version. One app at a time can send audio through the dedicated Headphone Relay output. Stop playback and install BlackHole 2ch first. Leave your Mac input and output on normal devices.\n\nThe menu bar switch and audio services start at login. Allow microphone access for the BlackHole virtual input. During supported screen recordings, your app can switch directly to AirPods.\n\nApprove Game Mode once. This lets games run in Game Mode in the background or outside full screen for everyone on this Mac, even with Relay off. It can slow other apps. Reset Setup restores both settings."},
  [HANDOFF]={"./Handoff.command"},
- [FINISH]={"./Recording.command","restore","Restore","Stop Live playback and the recorder first. This returns Live to normal monitoring."},
+ [FINISH]={"./Recording.command","restore","Restore","Stop playback and the recorder first. This restores normal monitoring."},
  [RECOVER]={"./Recording.command","recover","Recover","Stop playback and recording. Select the original AirPods. If the relay device contains only those AirPods, restore BlackHole 2ch even if the recording receipt is missing. If the device is gone, preserve the receipt for recovery."},
- [MIC]={"./Microphone.command","enable","Enable","When reconnecting AirPods during a Live session selects their idle microphone, switch the Mac’s default input to its built-in mic. This affects every app."},
+ [MIC]={"./Microphone.command","enable","Enable","When reconnecting AirPods during playback selects their idle microphone, switch the Mac’s default input to its built-in mic. This affects every app."},
  [NOMIC]={"./Microphone.command","disable"},
- [FILTER]={GM "Payload/Filter.zsh","enable","Enable","Live Banner Filter needs broad Accessibility access. It checks for Game Mode banners around this helper’s transitions while Live is in front. It can miss a banner or dismiss another matching one. Audio works without this permission."},
+ [FILTER]={GM "Payload/Filter.zsh","enable","Enable","Live Banner Filter needs broad Accessibility access. It checks for Game Mode banners around this helper’s transitions while the source app is in front. It can miss a banner or dismiss another matching one. Audio works without this permission."},
  [NOFILTER]={GM "Payload/Filter.zsh","remove","Remove","Stop and remove Live Banner Filter. Revoke its permission under Privacy & Security → Accessibility."},
  [PERMISSION]={GM "Payload/Filter.zsh","check"},
  [REPORT]={"./Status.command"},
- [RESET]={"./Manage.command","off","Reset","Stop Headphone Relay and remove its login helpers. Restore any saved Mac-wide settings. You may need to approve this on the Mac. Your Live sets and BlackHole stay in place."},
- [REMOVE]={"./Uninstall.command",NULL,"Uninstall","Stop playback and choose a different output in every Live window. The monitor, Game Mode helpers and relay device will be removed. BlackHole, saved backups and your Live sets will stay in place."}
+ [RESET]={"./Manage.command","off","Reset","Stop Headphone Relay and remove its login helpers. Restore any saved Mac-wide settings. You may need to approve this on the Mac. Your projects and BlackHole stay in place."},
+ [REMOVE]={"./Uninstall.command",NULL,"Uninstall","Stop playback and choose a different output in every audio app. The monitor, Game Mode helpers and relay device will be removed. BlackHole, saved backups and your projects will stay in place."}
 };
 
 static pid_t child;
@@ -117,9 +117,11 @@ static Obj group(Obj parent,const char *name){
     return sub;
 }
 static void divide(Obj menu){SET(menu,"addItem:",N(cls("NSMenuItem"),"separatorItem"));}
+#include "source_menu.h"
 static void settings(void){
     Obj menu=N(O(obj("NSMenu"),"initWithTitle:",str("Settings")),"autorelease");
     bool filter=present(ADDON "filter-receipt");
+    if(state==READY||state==STOPPED)source_submenu(menu);
     if(state==READY){
         Obj privacy=group(menu,"Preferences");
         bool mic=present(RELAY "prefer-internal-mic");
@@ -132,7 +134,7 @@ static void settings(void){
         Obj service=group(menu,"Maintenance");
         if(state==READY){
             char pause[PATH_MAX];
-            snprintf(pause,sizeof pause,"%slive-airpods-monitor.pause",scratch);
+            snprintf(pause,sizeof pause,"%shr-universal-monitor.pause",scratch);
             menuItem(service,access(pause,F_OK)?"Release for iPhone":"Resume on Mac",HANDOFF);
         }
         if(state==ERROR_STATE||state==INCOMPLETE)menuItem(service,"Turn Off",OFF);
@@ -152,7 +154,7 @@ static void settings(void){
 static const char *playback_status(void){
     char path[PATH_MAX],line[512];struct stat st;
     const char *waiting="Waiting for Game Mode";
-    if(snprintf(path,sizeof path,"%slive-audio-gm.state",scratch)>=sizeof path)return waiting;
+    if(snprintf(path,sizeof path,"%shr-universal-gm.state",scratch)>=sizeof path)return waiting;
     int fd=open(path,O_NOFOLLOW|O_NONBLOCK|O_RDONLY|O_CLOEXEC);
     if(fd<0)return waiting;
     bool ok=!fstat(fd,&st)&&S_ISREG(st.st_mode)&&st.st_nlink==1&&st.st_uid==getuid()&&
@@ -170,7 +172,7 @@ static const char *playback_status(void){
 }
 static const char *route(void){
     char path[PATH_MAX],line[640];struct stat st;
-    if(snprintf(path,sizeof path,"%slive-airpods-monitor.state",scratch)>=sizeof path)return "Ready for Live";
+    if(snprintf(path,sizeof path,"%shr-universal-monitor.state",scratch)>=sizeof path)return "Ready for playback";
     int fd=open(path,O_NOFOLLOW|O_NONBLOCK|O_RDONLY|O_CLOEXEC);
     if(fd<0)return "Waiting for the audio monitor";
     bool ok=!fstat(fd,&st)&&S_ISREG(st.st_mode)&&st.st_nlink==1&&st.st_uid==getuid()&&st.st_size>0&&
@@ -186,13 +188,13 @@ static const char *route(void){
     if(!strcmp(text,"recording direct"))return "Recording · One audio path";
     if(!strcmp(text,"connecting recording"))return "Connecting for recording…";
     if(!strcmp(text,"check recording route"))return "Check recording recovery";
-    if(!strcmp(text,"playing"))return recording?"Check the recording source":warm?"Ready to resume in Live":playback_status();
+    if(!strcmp(text,"playing"))return recording?"Check the recording source":warm?"Ready to resume":playback_status();
     if(!strcmp(text,"awaiting stereo AirPods"))return "Waiting for stereo AirPods";
-    if(!strcmp(text,"awaiting Live"))return "Waiting for Ableton Live";
+    if(!strcmp(text,"awaiting Live"))return "Waiting for app audio";
     if(!strcmp(text,"paused for handoff"))return "Paused for iPhone";
     if(!strcmp(text,"yielding to headset microphone"))return "AirPods microphone in use";
     if(!strcmp(text,"idle, AirPods released"))return "Ready for playback";
-    if(!strcmp(text,"shared bus blocked"))return "Another app is using BlackHole";
+    if(!strcmp(text,"shared bus blocked"))return "Check Source App and BlackHole";
     if(!strcmp(text,"check BlackHole"))return "Check BlackHole 2ch";
     if(!strcmp(text,"virtual input unavailable"))return "Check microphone access";
     return "Reconnecting audio";
@@ -214,7 +216,7 @@ static void paint(void){
     bool on=state==READY,toggle=on||state==STOPPED,wait=busy();
     const char *name=on?"On":state==STOPPED?"Off":state==DIRECT?"Restore audio":
         state==FRESH?"Headphone Relay":state==INCOMPLETE?"Finish setup":state==LOOKING?"Headphone Relay":"Check setup";
-    const char *status=on?route():state==STOPPED?"Live AirPods is silent":state==DIRECT?"Previous recording route found":
+    const char *status=on?route():state==STOPPED?"Relay output is silent":state==DIRECT?"Previous recording route found":
         state==FRESH?"Requires BlackHole 2ch":state==INCOMPLETE?"Set up audio and Game Mode":state==LOOKING?"Checking monitoring…":"Open Settings to review the installation";
     if(wait&&job!=CHECK)status=job==OFF?"Turning off…":job==ON?"Turning on…":job==SETUP?"Setting up audio…":"Updating…";
     SET(scene,"setImage:",art[on]);
@@ -266,7 +268,26 @@ static bool start(int op){
     if(op==ON||op==OFF)switching=true;
     pipeFD=fds[0];child=pid;used=0;answer[0]=0;job=op;paint();return true;
 }
+static bool stable_present(void){
+    const char *paths[]={"Library/Application Support/Live AirPods/Live AirPods.app",
+        "Library/Application Support/Live AirPods/installed-by-live-airpods",
+        "Library/Application Support/Live AirPods/recording-mode",
+        "Library/Application Support/Live AirPods/auto-recording",
+        "Library/Application Support/Live AirPods Game Mode/original",
+        "Library/Application Support/Live AirPods Game Mode/Watcher",
+        "Library/LaunchAgents/local.live-airpods-stereo.plist",
+        "Library/LaunchAgents/local.live-airpods-game-mode.plist",
+        "Library/LaunchAgents/local.live-airpods-banner-filter.plist",
+        "Library/LaunchAgents/local.headphonerelay.panel.plist"};
+    for(size_t i=0;i<sizeof paths/sizeof paths[0];i++)if(present(paths[i]))return true;
+    return false;
+}
+static void protect_existing(void){
+    quitting=true;
+    if(!background)dialog("Your current relay is protected","The preview shares BlackHole and the Mac’s Game Mode settings. It will close without changing this installation. Test on a clean Mac.",NULL);
+}
 static void refresh(void){
+    if(stable_present()){protect_existing();return;}
     if(present(RELAY "recording-mode"))state=DIRECT;
     else if(!present(RELAY "installed-by-live-airpods")&&!present(RELAY "Paused.plist")&&
             !present(AGENT "stereo.plist")&&!present(RELAY "Live AirPods.app"))state=FRESH;
@@ -293,6 +314,10 @@ static void pollTask(void){
     int op=job;job=NONE;
     while(used&&(answer[used-1]=='\n'||answer[used-1]=='\r'))answer[--used]=0;
     if(op==CHECK){
+        if(rc==6){
+            protect_existing();
+            return;
+        }
         switching=false;
         state=rc==3?DIRECT:rc==4?INCOMPLETE:rc?ERROR_STATE:!strcmp(answer,"on")?READY:!strcmp(answer,"off")?STOPPED:ERROR_STATE;
         paint();return;
@@ -301,16 +326,18 @@ static void pollTask(void){
     if(op==SETUP&&rc==5){
         if(dialog("Set up BlackHole 2ch first","Headphone Relay needs the free 2-channel audio driver. If it’s already installed, choose a different Mac input and output. Then return here and click Set Up.","Open driver website"))dispatch(DRIVER);
     }else if(op==SETUP&&rc&&strstr(answer,"Canceled or unavailable.")){
-        dialog("Setup needs approval","Headphone Relay needs permission to request Game Mode for Live. Choose Set Up when you’re ready to approve it.",NULL);
+        dialog("Setup needs approval","Headphone Relay needs permission to request Game Mode for playback. Choose Set Up when you’re ready to approve it.",NULL);
     }else if(rc)dialog("Couldn’t finish the change",used?answer:"Check the setup guide and try again.",NULL);
     else if(op==REPORT||op==PERMISSION||op==RECOVER||op==HANDOFF||op==FILTER)
         dialog(op==REPORT?"Audio status":op==PERMISSION||op==FILTER?"Banner filter":"Headphone Relay",answer,NULL);
-    else if(op==SETUP)dialog("Choose the output in Ableton Live","Open Live → Settings → Audio and choose Live AirPods (0 In, 2 Out). Use 48 kHz, 512 samples and Main 1/2. For playback only, choose No Device for input.\n\nSelect your AirPods in Mac Sound. The relay requests Game Mode when you play. Click the headphones in the menu bar to see the status and switch.",NULL);
+    else if(op==SETUP)dialog("Choose Headphone Relay in your app","Set one app’s audio output to Headphone Relay (stereo 1/2). Keep BlackHole free and leave the Mac output on your AirPods. For music projects, start with 48 kHz and 512 samples.\n\nThe relay requests Game Mode when audio starts. Click the menu bar headphones for the switch. Settings → Source App can limit playback to one app.",NULL);
     refresh();
 }
 static void dispatch(int op){
-    if(op<=NONE||op>=COUNT||busy())return;
+    if(op<=NONE||op>=COUNT||busy()||quitting)return;
+    if(stable_present()){protect_existing();return;}
     if(op==SETTINGS){settings();return;}
+    if(op==PINAPP||op==AUTOAPP){choose_source(op==AUTOAPP);return;}
     if(op==CHECK){refresh();return;}
     if(op==HELP||op==DRIVER){
         Obj url=op==HELP?O(cls("NSURL"),"fileURLWithPath:",O(str(resources),"stringByAppendingPathComponent:",str("Guide.txt"))):
@@ -492,6 +519,7 @@ static int panel(void){
     SET(window,"addTitlebarAccessoryViewController:",accessory);
     mainMenu();N(app,"finishLaunching");N(window,"center");
     if(background&&!present(RELAY "installed-by-live-airpods"))return 0;
+    if(stable_present()){protect_existing();return 0;}
     installBar();paint();refresh();
     reopen=!background;
     Obj mode=str("kCFRunLoopDefaultMode");
@@ -563,7 +591,7 @@ int main(int argc,char **argv){
         char *args[]={"/bin/zsh","-f","./Switch.command","check",NULL};
         execve(args[0],args,env);return 7;
     }
-    if(snprintf(lock,sizeof lock,"%sheadphone-relay-panel.lock",scratch)>=sizeof lock)return 2;
+    if(snprintf(lock,sizeof lock,"%shr-universal-panel.lock",scratch)>=sizeof lock)return 2;
     int fd=open(lock,O_CREAT|O_RDONLY|O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC,0600);
     struct stat info;
     if(fd<0||fstat(fd,&info)||!S_ISREG(info.st_mode)||info.st_uid!=getuid()||info.st_nlink!=1||

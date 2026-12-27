@@ -26,13 +26,13 @@ with tempfile.TemporaryDirectory(prefix='install trial ') as td:
     comps=home/'trial kit/Components'
     kit=comps/'Optional/Live AirPods Game Mode'
     shutil.copytree(Path(sys.argv[1])/'Optional/Live AirPods Game Mode',kit)
-    folder=home/'Library/Application Support/Live AirPods Game Mode'
-    agent=home/'Library/LaunchAgents/local.live-airpods-game-mode.plist'
+    folder=home/'Library/Application Support/Headphone Relay Universal Game Mode'
+    agent=home/'Library/LaunchAgents/local.hr-universal-game-mode.plist'
     running=home/'running'
     parked=home/'parked'
     ptext=home/'power.txt'
     prc=home/'power.rc'
-    base=home/'Library/Application Support/Live AirPods/Live AirPods.app'
+    base=home/'Library/Application Support/Headphone Relay Universal/Live AirPods.app'
     pref=home/'dummy.plist'
     original={'unrelated':'ok','inputFocusRequirementEnabled':True}
     pref.write_bytes(plistlib.dumps(original))
@@ -41,10 +41,10 @@ with tempfile.TemporaryDirectory(prefix='install trial ') as td:
     add(p/'tmpStub','echo "$HOME/tmp/"')
     add(p/'serviceStub',r'''
 case "$1" in
- print) if [[ "$2" == */local.live-airpods-stereo ]]; then [[ -e "$HOME/parked" ]] && exit 1; exit 0; fi
-        if [[ "$2" == */local.live-airpods-banner-filter ]]; then exit 1; fi
+ print) if [[ "$2" == */local.hr-universal-stereo ]]; then [[ -e "$HOME/parked" ]] && exit 1; exit 0; fi
+        if [[ "$2" == */local.hr-universal-banner-filter ]]; then exit 1; fi
         [[ -f "$HOME/running" ]] || exit 1
-        print "program = $HOME/Library/Application Support/Live AirPods Game Mode/Watcher"
+        print "program = $HOME/Library/Application Support/Headphone Relay Universal Game Mode/Watcher"
         print 'state = running' ;;
  bootstrap) [[ "$SCENARIO" != failedStart && -f "$3" ]] || exit 1
         /usr/bin/touch "$HOME/running" ;;
@@ -95,7 +95,11 @@ print -r -- "$(<"$HOME/power.txt")"
     (base/'Contents/MacOS').mkdir(parents=True)
     binary=base/'Contents/MacOS/LiveAirPods'
     binary.write_bytes(b'dummy');binary.chmod(0o755)
-    (base/'Contents/Info.plist').write_bytes(plistlib.dumps({'CFBundleShortVersionString':'0.2.2'}))
+    for version in ('0.2.2','0.3.2'):
+        (base/'Contents/Info.plist').write_bytes(plistlib.dumps({'CFBundleShortVersionString':version}))
+        run(fail=True)
+        assert not calls()
+    (base/'Contents/Info.plist').write_bytes(plistlib.dumps({'CFBundleShortVersionString':'0.4.0'}))
     run(fail=True,scenario='cancel')
     assert calls()==['enable']
     removed()
@@ -106,7 +110,7 @@ print -r -- "$(<"$HOME/power.txt")"
     assert prefs()==dict(original,fullscreenRequirementEnabled=False,inputFocusRequirementEnabled=False)
     assert running.is_file() and (folder/'original').read_text()=='x true\n'
     pl=plistlib.loads(agent.read_bytes())
-    assert pl['Label']=='local.live-airpods-game-mode' and pl['KeepAlive'] and pl['RunAtLoad']
+    assert pl['Label']=='local.hr-universal-game-mode' and pl['KeepAlive'] and pl['RunAtLoad']
     assert pl['ProgramArguments']==[str(folder/'Watcher'),str(folder/'Live Session.app')]
     recovery=folder/'Recovery'
     assert (recovery/'Undo.command').is_file()

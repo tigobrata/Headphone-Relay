@@ -8,9 +8,8 @@ export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 umask 077
 say(){ print -ru2 -- "$1"; }
 err(){ say "$1"; print -r -- unknown; exit "${2:-2}"; }
-recording="$HOME/Library/Application Support/Live AirPods/recording-mode"
+recording="$HOME/Library/Application Support/Headphone Relay Universal/recording-mode"
 recorded(){ [[ -e $recording || -L $recording ]]; }
-if recorded; then err 'Finish recording and choose Restore in Headphone Relay first.' 3; fi
 [[ $# == 1 && ( $1 == on || $1 == off || $1 == setup || $1 == check ) ]] || err 'Usage: Switch.command setup|on|off|check'
 mode=$1
 [[ $EUID != 0 && $UID == $EUID ]] || err 'Run as the signed-in user. Nothing was changed.'
@@ -19,33 +18,48 @@ mode=$1
 kit=${0:A:h}
 power=$kit/Power.command
 [[ -f $power && ! -L $power ]] || err 'Power.command is missing from this kit. Nothing was changed.'
-label=local.live-airpods-stereo
-gmlabels=(local.live-airpods-game-mode local.live-airpods-banner-filter)
+label=local.hr-universal-stereo
+gmlabels=(local.hr-universal-game-mode local.hr-universal-banner-filter)
 dom=gui/$UID
 lib=$HOME/Library
 support="$lib/Application Support"
 agents=$lib/LaunchAgents
-dir="$support/Live AirPods"
+dir="$support/Headphone Relay Universal"
 agent=$agents/$label.plist
 parked=$dir/Paused.plist
 exe="$dir/Live AirPods.app/Contents/MacOS/LiveAirPods"
-gm="$support/Live AirPods Game Mode"
+gm="$support/Headphone Relay Universal Game Mode"
 automation="$kit/Optional/Live AirPods Game Mode"
-observer=local.live-airpods-game-mode
+observer=local.hr-universal-game-mode
 watcher=$gm/Watcher
 session="$gm/Live Session.app"
 filter="$gm/Live Banner Filter.app"
 guard=$filter/Contents/MacOS/BannerGuard
 # Kept outside both install folders so Install and Enable never see it as an unknown leftover.
-sw="$support/Headphone Relay Switch"
+sw="$support/Headphone Relay Universal Switch"
 mark=$sw/paused
 tmp=$(/usr/bin/getconf DARWIN_USER_TEMP_DIR)
-lock=${tmp}live-airpods-lifecycle.lock
+lock=${tmp}hr-universal-lifecycle.lock
 
 here(){ [[ -e $1 || -L $1 ]]; }
 folder(){ [[ -d $1 && ! -L $1 && -O $1 ]]; }
 plain(){ [[ -f $1 && ! -L $1 && -O $1 && "$(/usr/bin/stat -f %l "$1")" == 1 ]]; }
 plist(){ /usr/bin/plutil -extract "$1" raw -o - "$2" 2>/dev/null; }
+# The experimental helpers have different names, paths and device IDs.
+# The shared BlackHole driver and Mac-wide preferences still need protection.
+for existing in "$support/Live AirPods/Live AirPods.app" "$support/Live AirPods/recording-mode" \
+    "$support/Live AirPods/auto-recording" "$support/Live AirPods/installed-by-live-airpods" \
+    "$support/Live AirPods Game Mode/original" "$support/Live AirPods Game Mode/Watcher" \
+    "$agents/local.live-airpods-stereo.plist" "$agents/local.live-airpods-game-mode.plist" \
+    "$agents/local.live-airpods-banner-filter.plist" "$agents/local.headphonerelay.panel.plist"; do
+    if here "$existing"; then
+        err 'An earlier Headphone Relay installation is present. The experimental version left it untouched.' 6
+    fi
+done
+if here "$dir/Live AirPods.app" && [[ "$(plist CFBundleShortVersionString "$dir/Live AirPods.app/Contents/Info.plist")" != 0.4.0 ]]; then
+    err 'Another version of Headphone Relay is installed. This preview cannot manage its audio services.' 6
+fi
+if recorded; then err 'Finish recording and choose Restore in Headphone Relay first.' 3; fi
 loaded(){ /bin/launchctl print "$dom/$1" >/dev/null 2>&1; }
 field(){ /bin/launchctl print "$dom/$1" 2>/dev/null | /usr/bin/awk -v k="$2" '!n && $1 == k && $2 == "=" {sub(/^[^=]*= /, ""); print; n = 1}'; }
 isdisabled(){
@@ -54,7 +68,7 @@ isdisabled(){
 }
 gone(){ local i; for i in {1..50}; do loaded "$1" || return 0; /bin/sleep 0.2; done; return 1; }
 up(){ local i; for i in {1..25}; do loaded "$1" && return 0; /bin/sleep 0.2; done; return 1; }
-prog(){ if [[ $1 == local.live-airpods-game-mode ]]; then print -r -- "$watcher"; else print -r -- "$guard"; fi; }
+prog(){ if [[ $1 == local.hr-universal-game-mode ]]; then print -r -- "$watcher"; else print -r -- "$guard"; fi; }
 paths(){
     local p
     folder "$lib" && folder "$support" || return 1
@@ -64,7 +78,7 @@ paths(){
 verified(){
     local a=$agents/$1.plist
     folder "$gm" && plain "$a" && [[ "$(plist Label "$a")" == "$1" && "$(plist ProgramArguments.0 "$a")" == "$(prog "$1")" ]] || return 1
-    if [[ $1 == local.live-airpods-game-mode ]]; then
+    if [[ $1 == local.hr-universal-game-mode ]]; then
         plain "$gm/Launch.plist" && plain "$gm/original" && plain "$gm/receipts" && plain "$watcher" && [[ -x $watcher ]] &&
             folder "$session" && [[ "$(plist ProgramArguments.1 "$a")" == "$session" ]] && /usr/bin/cmp -s "$gm/Launch.plist" "$a" &&
             (cd "$gm" && /usr/bin/shasum -a 256 original Launch.plist) | /usr/bin/cmp -s - "$gm/receipts" &&
@@ -98,7 +112,7 @@ readmark(){
     if ! here "$mark"; then return 0; fi
     folder "$sw" && plain "$mark" && [[ "$(/usr/bin/stat -f %z "$mark")" -le 128 ]] || return 1
     while IFS= read -r l || [[ -n $l ]]; do
-        case $l in (local.live-airpods-game-mode|local.live-airpods-banner-filter) ;; (*) return 1 ;; esac
+        case $l in (local.hr-universal-game-mode|local.hr-universal-banner-filter) ;; (*) return 1 ;; esac
         if (( ${paused[(Ie)$l]} )); then return 1; fi
         paused+=$l
     done <"$mark"
@@ -135,12 +149,13 @@ platform(){
     [[ ${v%%.*} == <-> && ${v%%.*} -ge 15 && "$(/usr/sbin/sysctl -n hw.optional.arm64 2>/dev/null)" == 1 ]]
 }
 configured(){
-    [[ "$(plist CFBundleShortVersionString "$dir/Live AirPods.app/Contents/Info.plist")" == 0.3.2 ]] &&
+    [[ "$(plist CFBundleShortVersionString "$dir/Live AirPods.app/Contents/Info.plist")" == 0.4.0 ]] &&
     (( ${installed[(Ie)$observer]} )) && platform &&
+    /usr/bin/cmp -s "$automation/Payload/Watcher" "$watcher" &&
     [[ "$(/bin/sh "$automation/Payload/Policy.sh" read 2>/dev/null)" == 'false false' ]]
 }
 alive(){
-    local file=${tmp}live-audio-gm.state pid now
+    local file=${tmp}hr-universal-gm.state pid now
     ! isdisabled "$observer" && [[ "$(field "$observer" state)" == running ]] || return 1
     pid=$(field "$observer" pid) || return 1
     [[ $pid == <-> && $pid -gt 1 ]] && plain "$file" && [[ "$(/usr/bin/stat -f %z "$file")" -lt 512 ]] || return 1
@@ -180,7 +195,6 @@ fi
 zmodload zsh/system || err 'File locking is unavailable. Nothing was changed.'
 if here "$lock"; then plain "$lock" || err 'An unrecognized lock file is in the temporary folder. Nothing was changed.'; else : >>"$lock"; fi
 zsystem flock -t 1 "$lock" 2>/dev/null || err 'Another Live AirPods task is running. Wait for it to finish, then try again. Nothing was changed.'
-if recorded; then err 'Finish recording and choose Restore in Headphone Relay first.' 3; fi
 paths || err 'A linked or unexpected Live AirPods folder needs manual review. Nothing was changed.'
 readmark || err 'The switch record is unrecognized. Nothing was changed. See Settings → Maintenance.'
 survey || err 'Nothing was changed.'
@@ -222,6 +236,9 @@ if isdisabled "$observer" && ! (( ${paused[(Ie)$observer]} )); then
     err 'The Game Mode login helper was disabled outside Headphone Relay. Allow it in Login Items, then finish setup.'
 fi
 if [[ $mode == setup ]]; then
+    if here "$watcher" && ! /usr/bin/cmp -s "$automation/Payload/Watcher" "$watcher"; then
+        err 'A different Game Mode helper is installed. The preview left it alone.' 6
+    fi
     /bin/zsh -f "$kit/MenuBar.zsh" check >&2 || err "Check the menu bar login item before setup."
     rc=0
     /bin/zsh -f "$kit/Stage.zsh" --park >&2 || rc=$?

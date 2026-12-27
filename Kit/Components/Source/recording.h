@@ -6,7 +6,11 @@
 #include "single.c"
 #undef RELAY_MONITOR
 
-typedef struct {int dir;bool inFlight,attempted,settled;Q deadline,retry,restoreAfter,quietSince,invalidSince;void (*stopRelay)(void);} Recording;
+/* sourcePid/sourceID pin the process that owned the virtual source when the
+   transition started. Memory only. After a crash they are empty, so any
+   receipt left behind is restored, never adopted. */
+typedef struct {int dir;bool inFlight,attempted,settled;Q deadline,retry,restoreAfter,quietSince,invalidSince;void (*stopRelay)(void);
+    U sourcePid;char sourceID[256];} Recording;
 enum RouteAction { NORMAL_AUDIO, ATTACH_DIRECT, CHECK_DIRECT, RESTORE_BUS };
 
 static enum RouteAction recording_action(Recording r,bool capture,bool live,bool safe){
@@ -47,19 +51,24 @@ static bool restore_recording(Recording *r,U bus,U bh){
     if(!lock_route(r->dir))return false;
     bool ok=match(r->dir,NULL)&&!reset_route(bus,bh,r->dir,false);
     flock(r->dir,LOCK_UN);
-    if(ok){r->inFlight=false;r->settled=false;r->deadline=r->retry=r->restoreAfter=r->quietSince=r->invalidSince=0;}
+    if(ok){
+        r->inFlight=false;r->settled=false;r->deadline=r->retry=r->restoreAfter=r->quietSince=r->invalidSince=0;
+        r->sourcePid=0;r->sourceID[0]=0;
+    }
     return ok;
 }
 static bool attach_recording(Recording *r,U bus,U bh,U ap,pid_t reader,Q now){
-    char uid[256];
+    char uid[256],owner[256];U pid=0;
     if(!own(bus)||!pristine(bus,bh)||!strprop(ap,'uid ',uid,sizeof uid)||!safe_uid(uid)||
        !lock_route(r->dir))return false;
     bool ok=false;
-    if(absent_at(r->dir,routeReceipt)&&active_capture()&&source_state(bh)==LIVE&&
-       !other_reader(bh,reader)&&!live_alone(ap,true)&&destination()==ap&&
+    // The source must not have a pre-existing direct connection to the AirPods.
+    if(absent_at(r->dir,routeReceipt)&&active_capture()&&source_owner(bh,owner,&pid)==LIVE&&pid>1&&
+       !other_reader(bh,reader)&&!already_on(ap,owner)&&destination()==ap&&
        rate(bus)==48000&&rate(bh)==48000&&rate(ap)==48000&&!integer(mic_for(ap),'gone')&&
        pristine(bus,bh)&&mark(r->dir,uid)){
         r->inFlight=true;r->attempted=true;r->deadline=now+5500000000ULL;
+        r->sourcePid=pid;strlcpy(r->sourceID,owner,sizeof r->sourceID);
         if(r->stopRelay)r->stopRelay();
         ok=destination()==ap&&active_capture()&&!integer(mic_for(ap),'gone')&&
            pristine(bus,bh)&&set_member(bus,BH_UID,uid);
@@ -71,7 +80,7 @@ static bool attach_recording(Recording *r,U bus,U bh,U ap,pid_t reader,Q now){
 static bool direct_valid(Recording *r,U bus,U ap){
     char uid[256];
     return ap&&strprop(ap,'uid ',uid,sizeof uid)&&match(r->dir,uid)&&only_paired(bus,uid)&&
-           rate(bus)==48000&&integer(bus,'gone')&&integer(ap,'gone')&&live_alone(ap,true);
+           rate(bus)==48000&&integer(bus,'gone')&&integer(ap,'gone')&&owner_on(ap,r->sourcePid,r->sourceID);
 }
 /* Returns true while a direct route owns the output. Check for handoff
    and voice use even during negotiation. Never open a fallback sink. */

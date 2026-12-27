@@ -9,14 +9,14 @@ with tempfile.TemporaryDirectory(prefix='filter mock ') as root:
     home=Path(root)
     payload=home/'Payload'
     shutil.copytree(Path(sys.argv[1])/'Optional/Live AirPods Game Mode/Payload',payload)
-    d=home/'Library/Application Support/Live AirPods Game Mode'
+    d=home/'Library/Application Support/Headphone Relay Universal Game Mode'
     agents=home/'Library/LaunchAgents'
     for f in (d,agents,home/'tmp'):f.mkdir(parents=True)
     (d/'original').write_text('x false\n')
     app=d/'Live Banner Filter.app'
     exe=app/'Contents/MacOS/BannerGuard'
     receipt=d/'filter-receipt'
-    agent=agents/'local.live-airpods-banner-filter.plist'
+    agent=agents/'local.hr-universal-banner-filter.plist'
     loaded=home/'loaded'
     f=payload/'Filter.zsh'
     s=f.read_text().replace('/bin/launchctl','./mock').replace('/usr/bin/open','/usr/bin/false').replace('/usr/bin/getconf DARWIN_USER_TEMP_DIR','print -r -- "$HOME/tmp/"').replace('/bin/sleep 1','/bin/sleep 0.02')
@@ -26,13 +26,13 @@ with tempfile.TemporaryDirectory(prefix='filter mock ') as root:
     f.write_text(r'''#!/bin/zsh -f
 set -eu
 case "$1" in
- print) [[ "$2" != */local.live-airpods-game-mode ]] || exit 0
+ print) [[ "$2" != */local.hr-universal-game-mode ]] || exit 0
    [[ -f "$HOME/loaded" ]] || exit 1
    print "program = $(<"$HOME/loaded")"
    print "pid = 33001" ;;
  bootstrap)
    /usr/bin/plutil -extract ProgramArguments.0 raw "$3" >"$HOME/loaded"
-   print 33001 >"$HOME/tmp/live-airpods-banner.lock" ;;
+   print 33001 >"$HOME/tmp/hr-universal-banner.lock" ;;
  bootout) /bin/unlink "$HOME/loaded" ;;
  *) exit 5 ;;
 esac

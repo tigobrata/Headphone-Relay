@@ -26,7 +26,7 @@ static bool libraries(void){
 }
 #define BH_UID "BlackHole2ch_UID"
 static const char format[]="<plist version=\"1.0\"><dict>"
-"<key>name</key><string>Live AirPods</string><key>uid</key><string>" BUS_ID "</string>"
+"<key>name</key><string>Headphone Relay</string><key>uid</key><string>" BUS_ID "</string>"
 "<key>private</key><integer>0</integer><key>stacked</key><integer>1</integer>"
 "<key>master</key><string>%s</string><key>subdevices</key><array><dict>"
 "<key>uid</key><string>%s</string><key>channels-in</key><integer>%d</integer>"
@@ -69,7 +69,7 @@ static bool pristine(U bus,U bh){
 }
 static bool own(U bus){
     char label[256];
-    return bus&&bus==find_bus()&&integer(bus,'tran')=='grup'&&strprop(bus,'lnam',label,sizeof label)&&!strcmp(label,"Live AirPods")
+    return bus&&bus==find_bus()&&integer(bus,'tran')=='grup'&&strprop(bus,'lnam',label,sizeof label)&&!strcmp(label,"Headphone Relay")
         &&bus!=integer(SYSTEM,'dOut')&&bus!=integer(SYSTEM,'dIn ')&&bus!=integer(SYSTEM,'sOut');
 }
 static bool set_member(U bus,const char *from,const char *to){
@@ -90,16 +90,27 @@ static bool await_restore(U bus,U device){
     }
     return false;
 }
-static bool live_alone(U dev,bool allowOthers){
+/* Ordinary Mac playback already on the AirPods does not count as a
+   source. Direct mode must carry the original app and process. */
+static bool owner_on(U dev,U pid,const char *owner){
+    if(pid<=1||!source_allowed(owner))return false;
     U ps[512],n=ids(SYSTEM,'prs#',GLOBAL,ps,512);
-    bool live=false;
     for(U i=0;i<n;i++){
-        if(!integer(ps[i],'piro')||!targets(ps[i],dev,OUTPUT))continue;
         char id[256];
-        if(strprop(ps[i],'pbid',id,sizeof id)&&!strcmp(id,"com.ableton.live"))live=true;
-        else if(!allowOthers)return false;
+        if(integer(ps[i],'ppid')==pid&&integer(ps[i],'piro')&&targets(ps[i],dev,OUTPUT)&&
+           strprop(ps[i],'pbid',id,sizeof id)&&!strcmp(id,owner))return true;
     }
-    return live;
+    return false;
+}
+static bool already_on(U dev,const char *owner){
+    U ps[512],n=ids(SYSTEM,'prs#',GLOBAL,ps,512);
+    if(!n)return true;
+    for(U i=0;i<n;i++){
+        char id[256];
+        if(integer(ps[i],'piro')&&targets(ps[i],dev,OUTPUT)&&
+           (!strprop(ps[i],'pbid',id,sizeof id)||!strcmp(id,owner)))return true;
+    }
+    return false;
 }
 static bool active_capture(void){
     U ps[512],n=ids(SYSTEM,'prs#',GLOBAL,ps,512);
@@ -192,7 +203,7 @@ static int route_dir(void){
     if(!me||!me->pw_dir)return -1;
     int dir=open(me->pw_dir,O_DIRECTORY|O_NOFOLLOW|O_RDONLY|O_CLOEXEC);
     struct stat s;
-    const char *path[]={"Library","Application Support","Live AirPods"};
+    const char *path[]={"Library","Application Support","Headphone Relay Universal"};
     for(U i=0;i<3;i++){
         int next=openat(dir,path[i],O_DIRECTORY|O_NOFOLLOW|O_RDONLY|O_CLOEXEC);close(dir);dir=next;
         if(dir<0||fstat(dir,&s)||s.st_uid!=getuid()){if(dir>=0)close(dir);return -1;}

@@ -1,77 +1,65 @@
-# Headphone Relay
+# Headphone Relay Universal
 
-[**Download Headphone Relay for Mac · 0.3.6 beta (ZIP)**](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/e7393e88c21c4f60af704a962a8184945a24a548/Headphone-Relay-0.3.6-macOS.zip) · [Version history](CHANGELOG.md)
+**0.4.0 experimental · Apple silicon · macOS 15 or later**
 
-Play Ableton Live through your AirPods with less Bluetooth delay. Headphone Relay asks macOS for Game Mode when Live plays through your AirPods. If they switch to your phone, Live waits silently. It won’t jump to the Mac speakers.
+[Download the experimental Mac ZIP](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/experimental-universal/Headphone-Relay-Universal-0.4.0-experimental-macOS.zip) · [Stable Ableton beta](https://github.com/tigobrata/Headphone-Relay/tree/stable-0.3.6) · [Version history](CHANGELOG.md)
 
-**Click the menu bar icon to see Headphone Relay and its On/Off switch.** Opening the control leaves playback alone. Use the switch to change the sound. If the menu bar is full, right-click Headphone Relay in the Dock for the same choice. Click the Dock icon to open the full window.
+Select **Headphone Relay** as the stereo output in an app. With the AirPods selected in Mac Sound, the relay requests Game Mode when audio plays. It follows the app that owns the output and waits silently if the AirPods leave the Mac.
 
-<img src="docs/monitoring.png" width="356" alt="Headphone Relay with one switch turned on, ready for playback">
+**Test on a clean installation.** Keep 0.3.6 if you rely on it. The preview has its own app, device and helpers, but both versions need BlackHole and the same Mac-wide Game Mode settings. The preview refuses to take over an earlier installation. Avoid running or installing both on one Mac.
 
-## How much faster was it?
+## Try it
 
-**About 171 ms before and 72 ms with Headphone Relay** once Game Mode settled. That’s roughly **100 ms less playback delay** on our test Mac.
+1. Install [BlackHole 2ch](https://existential.audio/blackhole/) and reserve it for this test. Leave the Mac’s output on the AirPods. Keep BlackHole and Headphone Relay out of the system defaults.
+2. Unzip the download, move **Headphone Relay Universal** into Applications and open it. With playback stopped, choose **Set Up**. Allow **Live AirPods** to read the BlackHole virtual input if asked. The monitor never opens a physical microphone.
+3. Approving Game Mode changes two Mac-wide preferences. Games can run in Game Mode while windowed or in the background. This can affect performance. **Off** stops the relay and its Game Mode requests. **Settings → Maintenance → Reset Setup** restores the saved preferences.
+4. Choose **Headphone Relay** inside one app, then start playback at low volume. Use stereo channels 1/2. Keep the buffer your project needs.
 
-| Ableton Live output | Estimated playback delay |
-| --- | ---: |
-| AirPods Pro directly | 171 ms |
-| AirPods Pro through Headphone Relay with Game Mode settled | **72 ms** |
-
-These are playback estimates. We didn’t time a physical keypress all the way to sound at the ear. We tested on an M4 Pro Mac with macOS 26.5, Live 12.1.11 under Rosetta, 48 kHz audio and a 512-sample buffer.
-
-**How we got 72 ms.** On three playback starts, macOS reported Bluetooth delay falling from 150 ms through 60 ms to 30 ms. The relay added about 21 ms of buffering. Starting with Live’s direct-output estimate, that gives **171 + 21 − 120 ≈ 72 ms**. The first notes can take longer. Game Mode took several seconds to settle, and short plays can end before it does. [Test method and limits](RELEASE.md#latency-tests).
-
-## Set up once
-
-You’ll need an Apple silicon Mac with macOS 15 or later, AirPods and Ableton Live. Live can run natively or under Rosetta. Hardware testing so far is on macOS 26.5. The download runs without developer tools.
-
-1. Unzip the download and drag **Headphone Relay** into **Applications**. Install [BlackHole 2ch](https://existential.audio/blackhole/) separately and reserve it for Live. Keep your usual Mac input and output.
-2. With playback stopped, open **Headphone Relay** from Applications and choose **Set Up**. Approve the Mac-wide Game Mode changes described below. If macOS asks for microphone access, **Live AirPods** needs it to read the BlackHole virtual input.
-3. In **Live → Settings → Audio**, choose **Live AirPods (0 In, 2 Out)** as output. Set **48 kHz**, **512 samples** and **Main 1/2**. For playback only, choose **No Device** as input.
-4. Select your stereo AirPods in Mac Sound. Press Play at low volume. You can now close the window.
-
-**First launch.** This free beta has an ad hoc signature and no Apple notarization. If macOS cannot verify the developer, review [Apple’s instructions](https://support.apple.com/en-us/102445). Only if you trust this copy, try opening it once, then use **System Settings → Privacy & Security → Open Anyway** if offered. Stop if macOS reports damage or malware. Leave Gatekeeper enabled.
-
-<details>
-<summary>Verify the ZIP</summary>
-
-SHA-256 of the 0.3.6 download
-
-```text
-db8605e24b6baa8af93b36627ed5aacb099fe0cf47c2bd9eb8c0f813f311ce25
-```
-
-A matching digest confirms you have the same file. See [security notes](SECURITY.md) for what it can verify.
-
-</details>
+The app uses an ad hoc signature and has no Apple notarization. macOS may block it. Read [Apple’s opening guidance](https://support.apple.com/en-us/102445) and the [security notes](SECURITY.md) before proceeding. Keep Gatekeeper enabled. Stop if macOS reports damage or malware.
 
 ## One switch
 
-**On** starts monitoring at login. Game Mode is requested when Live audio reaches the selected stereo AirPods. Connecting headphones alone won’t start it. The stream can stay warm for 30 seconds while you edit in Live. A headset call takes priority.
+Click the menu bar headphones to see the On/Off switch. Opening or dismissing it leaves playback alone. Right-click the Dock icon for the same choice. With the relay off, its output is silent.
 
-- **Switching devices** — Select the AirPods on your iPhone if they don’t switch automatically. The relay goes silent when they leave. Select them again in Mac Sound to return.
-- **Screen recording** — During supported macOS system recordings the relay tries to keep a single path to the AirPods so the recording gets one copy while you keep listening. A transition can briefly interrupt or overlap audio. Start recording before playback and check a short take. See [recording limits](Kit/Guide.txt).
+**Settings → Source App → Automatic** follows a single identifiable app using the output. **Limit to One App** saves a restriction by app identifier. It cannot redirect an app or split audio that has already been mixed. Return to Automatic to clear the restriction.
 
-**Off** stops monitoring and the relay’s Game Mode requests. Live stays silent on this output until you turn it on again. Closing the window keeps the menu bar and Dock controls available. They return at login. **Quit Headphone Relay** closes the controls and leaves your audio choice in place. Reopen the app from Applications to bring them back.
+| App | Where to try the output |
+| --- | --- |
+| Ableton Live | Settings → Audio → Audio Output Device |
+| [Logic Pro](https://support.apple.com/guide/logicpro/lgcpebe7fb26/mac) | Settings → Audio → Devices → Output Device |
+| [FL Studio](https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/envsettings_audio.htm) | Options → Audio settings → Output |
+| Other Mac apps | Look for a Core Audio output selector inside the app. |
 
-**What setup changes** — Administrator approval relaxes two Mac-wide Game Mode requirements. Other games can use Game Mode in the background or outside full screen, which can slow other apps. This persists through Off. **Settings → Maintenance → Reset Setup** restores the saved settings. **Uninstall Headphone Relay** also removes the device after you select another Live output.
+Apps that can only play to the system default are outside this preview. A separate audio helper can have a different identity from its window, which can affect restrictions and editing grace. Different apps writing to the same virtual device block playback. Instances of the same app may mix.
 
-## Build from source (optional)
+## What has been tested?
 
-Use an Apple silicon Mac with Apple Command Line Tools and Python 3.11 or later. Read the [security notes](SECURITY.md). In a standard account, run this from the repository root with a new destination folder.
+The routing tests use simulated audio clients, including Logic Pro, FL Studio, Live and an unrelated media app. Real playback across those apps, real recording transitions, handoff and a clean first launch are still unverified in this build. This is a compatibility experiment. **There is no new latency figure for 0.4.0.** The [earlier Ableton measurements](https://github.com/tigobrata/Headphone-Relay/blob/stable-0.3.6/RELEASE.md#latency-tests) apply to the original relay.
 
-    python3 -I -B build.py ../RelayBuild
+A supported 48 kHz system recording may temporarily move playback to a single direct route. Game Mode may stop during capture. Transitions can cause a gap or overlap and some recorders can still capture two copies. Test a short take first. If your phone does not switch automatically, select the AirPods on the phone.
 
-The build runs local tests and creates `../RelayBuild/Headphone Relay.app`. It never installs a driver, starts the monitor or requests administrator access. The source scripts are templates. Use the built app for setup and leave macOS security checks enabled.
+[Setup, handoff and removal](Kit/Guide.txt) · [Privacy](PRIVACY.md) · [Test coverage](RELEASE.md)
 
-## What to expect
+## Verify the download
 
-Game Mode depends on macOS behavior that Apple can change. Bluetooth still adds latency. The panel reports the system signal, which doesn’t measure delay at your ears. A route change can briefly interrupt playback. Some recorders hide their capture path, and the automatic transition has only been tested with simulated devices. Multiple Live instances sharing this output can mix.
+SHA-256 for the experimental ZIP
 
-Read the [setup and recovery guide](Kit/Guide.txt), [privacy notes](PRIVACY.md) and [test coverage](RELEASE.md).
+```text
+f725c1dab4c36aa22c0ccf76549e8119d4ef3adc82bd00a135bc7040f4f282f5
+```
+
+## Build from source
+
+On an Apple silicon Mac with Apple Command Line Tools and Python 3.11 or later, use a fresh destination folder.
+
+```sh
+python3 -I -B build.py ../UniversalBuild
+```
+
+This builds and tests the app locally. Use the resulting app for setup. The scripts in the source tree are templates.
 
 ## License
 
-You may use, study, modify and share copies at no charge under the [Headphone Relay License](LICENSE). Paid studio work and selling music you create are fine. Selling Headphone Relay or modified copies, charging for access or including it in a paid bundle is prohibited. This is a source-available project.
+You may use, study, modify and share copies at no charge under the [Headphone Relay License](LICENSE). Paid studio work and selling your music are fine. Selling the software, charging for access or including it in a paid bundle is prohibited.
 
-Independent of Apple, Ableton and Existential Audio. See [component notices](NOTICES.md).
+Independent of Apple, Ableton, Image-Line and Existential Audio. See [component notices](NOTICES.md).

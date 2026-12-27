@@ -5,9 +5,9 @@ on run argv
     if item 1 of argv is not equal to job then error "Unexpected policy"
     set action to item 2 of argv
     if action is "enable" then
-        set question to "Allow windowed and background games to use Game Mode across this Mac? Live AirPods will request it when Live plays to AirPods and keep it while editing in Live."
+        set question to "Allow windowed and background games to use Game Mode across this Mac? Headphone Relay Universal will request it when your app plays to AirPods and may keep it while you edit."
     else if action is "undo" then
-        set question to "Restore this Mac’s two previous Game Mode requirements and remove the Live AirPods Game Mode helper?"
+        set question to "Restore this Mac’s two previous Game Mode requirements and remove the Headphone Relay Universal Game Mode helper?"
     else
         error "Unknown action."
     end if

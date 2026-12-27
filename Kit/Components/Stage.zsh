@@ -6,7 +6,7 @@ set -eu
 setopt pipefail
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 umask 077
-recording="$HOME/Library/Application Support/Live AirPods/recording-mode"
+recording="$HOME/Library/Application Support/Headphone Relay Universal/recording-mode"
 if [[ -e "$recording" || -L "$recording" ]]; then
     print -ru2 -- 'Finish recording and choose Restore in Headphone Relay first.'
     exit 2
@@ -17,17 +17,17 @@ err(){ print -ru2 -- "$1"; exit "${2:-2}"; }
 [[ $HOME == /?* && $HOME != */ && $HOME != *$'\n'* && $HOME != *\\* && -d $HOME && -O $HOME ]] ||
     err 'Unsupported home folder. Nothing was changed.'
 want='@MONITOR@'
-version=0.3.2
+version=0.4.0
 kit=${0:A:h}
 src="$kit/Live AirPods.app"
 srcexe=$src/Contents/MacOS/LiveAirPods
 power=$kit/Power.command
-label=local.live-airpods-stereo
+label=local.hr-universal-stereo
 svc=gui/$UID/$label
 lib=$HOME/Library
 support="$lib/Application Support"
 agents=$lib/LaunchAgents
-dir="$support/Live AirPods"
+dir="$support/Headphone Relay Universal"
 agent=$agents/$label.plist
 parked=$dir/Paused.plist
 receipt=$dir/installed-by-live-airpods
@@ -35,7 +35,7 @@ app="$dir/Live AirPods.app"
 exe=$app/Contents/MacOS/LiveAirPods
 tmp=$(/usr/bin/getconf DARWIN_USER_TEMP_DIR)
 linked='A linked or unexpected Live AirPods path needs manual review. Nothing was changed.'
-unknown='Unrecognized items are in ~/Library/Application Support/Live AirPods. Nothing was changed. Move them elsewhere, then run Install again.'
+unknown='Unrecognized items are in ~/Library/Application Support/Headphone Relay Universal. Nothing was changed. Move them elsewhere, then run Install again.'
 here(){ [[ -e $1 || -L $1 ]]; }
 folder(){ [[ -d $1 && ! -L $1 && -O $1 ]]; }
 plain(){ [[ -f $1 && ! -L $1 && -O $1 && "$(/usr/bin/stat -f %l "$1")" == 1 ]]; }
@@ -100,7 +100,7 @@ if (( ! fresh && upgrade )); then
     idle_upgrade(){
         local statefile pid
         if ! here "$agent"; then return 0; fi
-        statefile=${tmp}live-airpods-monitor.state
+        statefile=${tmp}hr-universal-monitor.state
         pid=$(/bin/launchctl print "$svc" | /usr/bin/awk '$1=="pid" && $2=="=" {print $3; exit}')
         [[ $pid == <-> ]] && plain "$statefile" &&
             /usr/bin/grep -Eq "^$pid (idle, AirPods released|awaiting stereo AirPods|paused for handoff|awaiting Live)$" "$statefile" &&
@@ -109,7 +109,7 @@ if (( ! fresh && upgrade )); then
             err 'Stop playback and recording and wait for Live to release the AirPods before updating.'
     }
     idle_upgrade
-    safe=$(/usr/bin/mktemp -d "$dir/Before-0.3.2.XXXXXXXX")
+    safe=$(/usr/bin/mktemp -d "$dir/Before-0.4.0.XXXXXXXX")
     /usr/bin/ditto "$src" "$safe/New.app" && appok "$safe/New.app" || err 'Could not verify the new monitor.'
     /bin/cp "$receipt" "$safe/receipt" || err 'Could not back up the monitor receipt.'
     idle_upgrade
@@ -159,7 +159,7 @@ if (( fresh )); then
     if ! here "$dir"; then
         /bin/mv "$stage" "$dir" || err 'Could not move the staged files into place. Nothing was installed.'
         if here "$dir/${stage:t}"; then
-            err 'Another setup created the install folder at the same time. Review ~/Library/Application Support/Live AirPods, then run Install again.' 1
+            err 'Another setup created the install folder at the same time. Review ~/Library/Application Support/Headphone Relay Universal, then run Install again.' 1
         fi
         stage=''
     else

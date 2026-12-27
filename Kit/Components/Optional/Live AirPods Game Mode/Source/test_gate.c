@@ -4,7 +4,10 @@
 #include <assert.h>
 
 static int live=1,music=1,selected=1,realAirPods=1,pid=7412,mixed=0,mode=48000,appValid=1;
-static int buddy=1;
+static int buddy=1, onBus=0, busActive=1, defaultAlert=19;
+/* Fixture bundle IDs for process 21 (source writer) and 23 (second writer,
+   on the source only when mixed). NULL means the ID cannot be read. */
+static const char *liveID="com.ableton.live",*buddyID="example.browser";
 static Status readMock(U o,const Address *a,U q,const void *arg,U *length,void *data){
     U k=a->key,s=a->scope;
 #define GIVE(ptr,n) do{if(data){if(*length<(n))return -1;memcpy(data,(ptr),(n));}*length=(n);return 0;}while(0)
@@ -12,23 +15,29 @@ static Status readMock(U o,const Address *a,U q,const void *arg,U *length,void *
 #define STR(v) do{const char *str=v;GIVE(&str,sizeof str);}while(0)
     if(o==1){
         if(k=='dOut')BOOLVAL(selected?12:19);
-        if(k=='sOut')BOOLVAL(19);
+        if(k=='sOut')BOOLVAL(defaultAlert);
         if(k=='dIn ')BOOLVAL(50);
         if(k=='dev#'){U devs[]={11,12,13,19};GIVE(devs,sizeof devs);}
         if(k=='prs#'){U ps[]={21,22,23};GIVE(ps,sizeof ps);}
     }
     if(o==11&&k=='uid ')STR("BlackHole2ch_UID");
-    if(o==13&&k=='uid ')STR("local.live-airpods-stereo.bus");
+    if(o==13&&k=='uid ')STR(BUS_ID);
     if(o==12&&k=='lnam')STR(realAirPods?"Sample AirPods Pro":"Other headphones");
     if(o==13&&k=='agrp')BOOLVAL(11);
     if(k=='tran')BOOLVAL(o==11?'virt':o==12?'blue':o==13?'grup':'bltn');
+    if(o==13&&k=='gone')BOOLVAL(busActive);
     if(k=='livn'||k=='gone')BOOLVAL(1);
     if(k=='nsrt'){double r=(o==12)?mode:48000;GIVE(&r,sizeof r);}
     if(k=='stm#'&&((o==11&&s==INPUT)||((o==12||o==13)&&s==OUTPUT)))BOOLVAL(41);
     if(o==41&&k=='sfmt'){Format f={48000,'lpcm',9,8,1,8,2,32,0};GIVE(&f,sizeof f);}
     if(k=='ppid')BOOLVAL(o==22?pid:o+200);
     if(k=='piro')BOOLVAL(o==21?live:o==22?music:buddy);
-    if(k=='pbid')STR(o==21?"com.ableton.live":o==22&&appValid?"local.live-airpods-stereo":"example.browser");
+    if(k=='pbid'){
+        const char *id=o==21?liveID:o==22?(appValid?"local.hr-universal-stereo":"example.browser"):o==23?buddyID:"example.browser";
+        if(!id)return -1;
+        STR(id);
+    }
+    if(o==21&&onBus&&k=='pdv#'&&s==OUTPUT)BOOLVAL(13);
     if(k=='pdv#'&&s==OUTPUT)BOOLVAL(o==21||((o==23)&&mixed)?11:12);
     return -1;
 }
@@ -98,6 +107,34 @@ int main(void){
     mode=48000;pid=123;assert(!allowed());pid=7412;
     appValid=0;assert(!allowed());appValid=1;
     mixed=1;assert(!allowed());mixed=0;assert(allowed());
+    /* Any identifiable app, with or without a known DAW name. */
+    const char *approved[]={"com.ableton.live","com.apple.logic10","com.image-line.flstudio","example.browser","org.example.future.audio"};
+    for(int i=0;i<5;i++){
+        const char *other=approved[(i+1)%3];
+        liveID=approved[i];
+        assert(allowed()&&live_foreground(11,221)&&!live_foreground(11,222)&&!live_foreground(11,223));
+        /* Another instance of the same ID on the source shares ownership. */
+        mixed=1;buddyID=approved[i];assert(allowed()&&live_foreground(11,221)&&live_foreground(11,223));
+        /* A different approved DAW, an unknown app or an unnamed writer on the source. */
+        buddyID=other;assert(!allowed()&&!live_foreground(11,221)&&!live_foreground(11,223));
+        buddyID="example.foreign";assert(!allowed()&&!live_foreground(11,221));
+        buddyID=NULL;assert(!allowed()&&!live_foreground(11,221));
+        /* A different approved DAW only on the AirPods neither blocks nor gains focus. */
+        mixed=0;buddyID=other;assert(allowed()&&live_foreground(11,221)&&!live_foreground(11,223));
+        buddyID="example.browser";
+        /* Lost ownership: the DAW stops writing the source. */
+        live=0;assert(!allowed()&&!live_foreground(11,221));live=1;assert(allowed());
+    }
+    busActive=0;assert(!allowed());busActive=1;
+    defaultAlert=13;assert(!allowed());defaultAlert=11;assert(!allowed());defaultAlert=19;
+    onBus=1;assert(allowed()&&live_foreground(11,221));onBus=0;
+    sourceChoice=(SourceChoice){.mode=HR_PIN,.id="com.ableton.live"};
+    const char *invalid[]={"example.unapproved","com.ableton.live.mock","COM.APPLE.LOGIC10","com.image-line.flstudio ","",NULL};
+    for(int i=0;i<6;i++){liveID=invalid[i];assert(!allowed()&&!live_foreground(11,221));}
+    liveID="com.ableton.live";assert(allowed());
+    sourceChoice=(SourceChoice){.mode=HR_AUTO};
+    liveID="com.apple.replayd";assert(!allowed());liveID="com.ableton.live";
+    puts("PASS • Live, Logic, FL, browser and unknown app, aggregate and member, pin, name collision, default, mixed and stale writers, focus, release");
     assert(!close(open("pause.fixture",O_CREAT|O_RDWR,0600)));assert(!allowed());unlink("pause.fixture");
     assert(allowed());unlink("playing.fixture");assert(!allowed());
     assert(!chdir(".."));assert(!rmdir(dir));

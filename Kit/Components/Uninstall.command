@@ -7,7 +7,7 @@ set -eu
 setopt pipefail
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 umask 077
-recording="$HOME/Library/Application Support/Live AirPods/recording-mode"
+recording="$HOME/Library/Application Support/Headphone Relay Universal/recording-mode"
 if [[ -e "$recording" || -L "$recording" ]]; then
     print -ru2 -- 'Finish recording and choose Restore in Headphone Relay first.'
     exit 2
@@ -23,24 +23,25 @@ src="$kit/Live AirPods.app"
 srcexe=$src/Contents/MacOS/LiveAirPods
 power=$kit/Power.command
 undo="$kit/Optional/Live AirPods Game Mode/Undo.command"
-label=local.live-airpods-stereo
+label=local.hr-universal-stereo
 dom=gui/$UID
 svc=$dom/$label
 lib=$HOME/Library
 support="$lib/Application Support"
 agents=$lib/LaunchAgents
-dir="$support/Live AirPods"
+dir="$support/Headphone Relay Universal"
 agent=$agents/$label.plist
 parked=$dir/Paused.plist
 receipt=$dir/installed-by-live-airpods
 app="$dir/Live AirPods.app"
 exe=$app/Contents/MacOS/LiveAirPods
 pref=$dir/prefer-internal-mic
-gmdir="$support/Live AirPods Game Mode"
-gmlabels=(local.live-airpods-game-mode local.live-airpods-banner-filter)
+choice=$dir/source-app
+gmdir="$support/Headphone Relay Universal Game Mode"
+gmlabels=(local.hr-universal-game-mode local.hr-universal-banner-filter)
 tmp=$(/usr/bin/getconf DARWIN_USER_TEMP_DIR)
-pause=${tmp}live-airpods-monitor.pause
-lock=${tmp}live-airpods-lifecycle.lock
+pause=${tmp}hr-universal-monitor.pause
+lock=${tmp}hr-universal-lifecycle.lock
 linked='A linked or unexpected Live AirPods path needs manual review. Nothing was removed.'
 changed='The installed files differ from the install receipt. Nothing was removed.'
 here(){ [[ -e $1 || -L $1 ]]; }
@@ -83,7 +84,7 @@ for p in "$agent" "$parked" "$receipt" "$app" "$pref"; do [[ ! -L $p ]] || err "
 
 # If Off paused optional login jobs, restore only the launch overrides we
 # recorded. Never enable a label with a remaining file or running process.
-sw="$support/Headphone Relay Switch"
+sw="$support/Headphone Relay Universal Switch"
 mark=$sw/paused
 paused=()
 if here "$sw"; then folder "$sw" || err "$linked"; fi
@@ -114,6 +115,15 @@ elif here "$agent" || here "$parked" || here "$app" || loaded; then
 else
     base=0
 fi
+valid_choice(){
+    local first
+    plain "$choice" && [[ "$(/usr/bin/stat -f %Lp "$choice")" == 600 && "$(/usr/bin/stat -f %z "$choice")" -lt 267 ]] || return 1
+    IFS= read -r first <"$choice" && [[ $first =~ '^HRSource1 [A-Za-z0-9_-][A-Za-z0-9._-]*[.][A-Za-z0-9_-]+$' ]] &&
+        print -r -- "$first" | /usr/bin/cmp -s - "$choice"
+}
+if here "$choice" && ! valid_choice; then
+    err 'The source-app preference needs review. No files were removed.'
+fi
 if here "$pref"; then
     plain "$pref" && [[ ! -s $pref && "$(/usr/bin/stat -f %Lp "$pref")" == 600 ]] ||
         err 'prefer-internal-mic is not the expected empty private file. Nothing was removed. Review it, then run Uninstall again.'
@@ -133,7 +143,7 @@ rc=0
 case $rc in
 (0) rmout=1 ;;
 (9) rmout=0 ;;
-(10) err 'The Live AirPods output is in use or is the default device. Choose another device in Live and in System Settings > Sound, then run Uninstall again. Nothing was removed.' ;;
+(10) err 'The Headphone Relay output is in use or is the default device. Choose another device in your app and in System Settings > Sound, then run Uninstall again. Nothing was removed.' ;;
 (*) err 'Could not check the Live AirPods output safely. Nothing was removed.' ;;
 esac
 
@@ -163,6 +173,7 @@ if (( rmout )); then
         err 'The monitor is off, but the Live AirPods output could not be removed. Run Uninstall again.' 1
 fi
 if here "$pref"; then /bin/unlink "$pref" || err 'The monitor is off. Could not clear prefer-internal-mic. Run Uninstall again.' 1; fi
+if here "$choice"; then valid_choice && /bin/unlink "$choice" || err 'Could not verify or remove the source preference.' 1; fi
 bk=''
 if (( base )); then
     bk=$(/usr/bin/mktemp -d "${tmp}LiveAirPods-removed.XXXXXXXX") || err 'The monitor is off. Could not create a backup folder. Run Uninstall again.' 1
@@ -184,6 +195,6 @@ if (( base )); then print -r -- "Live AirPods has been removed. The removed app 
 else print 'Live AirPods is already removed.'; fi
 if (( needundo )); then print 'The Game Mode helper was undone first.'; fi
 if (( ! rmout )); then print 'The audio output was left in place: BlackHole is missing or the device is not one Live AirPods created.'; fi
-if here "$dir"; then print 'Saved versions and other files in ~/Library/Application Support/Live AirPods were kept.'; fi
+if here "$dir"; then print 'Saved versions and other files in ~/Library/Application Support/Headphone Relay Universal were kept.'; fi
 print 'BlackHole, Live and their preferences were left alone.'
 exit 0

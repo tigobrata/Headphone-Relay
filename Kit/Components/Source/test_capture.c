@@ -6,7 +6,7 @@ int main(void){
     assert(!risky_source(false,false,"com.apple.replayd",false,false));
     assert(risky_source(true,false,"unrelated",true,false));
     assert(risky_source(true,false,"",false,true));
-    assert(!risky_source(true,true,"local.live-airpods-stereo",false,true));
+    assert(!risky_source(true,true,"local.hr-universal-stereo",false,true));
     assert(!risky_source(true,false,"voice",false,false));
     assert(!risky_source(true,false,"com.apple.CoreSpeech",false,false));
     assert(!risky_source(false,false,"unrelated",true,true));

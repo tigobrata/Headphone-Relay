@@ -61,7 +61,7 @@ static void watch(U bh){
     U ps[512],fresh[128],n=ids(SYSTEM,'prs#',GLOBAL,ps,512),used=0;
     for(U i=0;i<n&&used<128;i++){
         char bid[256];
-        if(strprop(ps[i],'pbid',bid,sizeof bid)&&!strcmp(bid,"com.ableton.live"))fresh[used++]=ps[i];
+        if(strprop(ps[i],'pbid',bid,sizeof bid)&&bid[0]&&source_allowed(bid))fresh[used++]=ps[i];
     }
     if(used==watchCount&&!memcmp(fresh,observed,used*sizeof(U)))return;
     for(U i=0;i<watchCount;i++){
@@ -163,7 +163,7 @@ static bool open_sink(U ap,U bh){
     /* Prime the selected queue once. No timing changes mid-stream. */
     Q until=nanos()+32000000ULL;
     while(!done&&ring_end(&samples)-first<target&&nanos()<until)usleep(600);
-    if(done||destination()!=ap||source_state(bh)!=LIVE||access(pauseFile,F_OK)==0||
+    if(done||ring_end(&samples)-first<target||destination()!=ap||source_state(bh)!=LIVE||access(pauseFile,F_OK)==0||
        integer(mic_for(ap),'gone')||!private_bus(find_bus(),bh))return false;
     reader_init(&cursor,first,inHz,outHz,target);
     muted=false;
@@ -199,17 +199,27 @@ static int run(void){
     for(U i=0;i<5;i++)guard(SYSTEM,keys[i],GLOBAL,true);
     ring_init(&samples);
     Q tick=0,lastIn=0,lastOut=0,voiceUntil=0;
+    char boundApp[HR_ID_SIZE]={0};
+    SourceChoice previous=sourceChoice;
     Recording rec=open_recording();rec.stopRelay=release_out;
     MicWindow choice={0};
     dirty=true;
     while(!done){
         bool refresh=atomic_exchange(&dirty,false);
+        refresh_source_choice(); /* Control thread, once per pass, before any process scan. */
+        if(previous.mode!=sourceChoice.mode||strcmp(previous.id,sourceChoice.id)){
+            refresh=true;
+            previous=sourceChoice;
+        }
         U bh=source_device(),ap=destination();
         if(refresh||bh!=observedBH){watch(bh);watch_capture();}
         if(refresh||!tick||nanos()-tick>1200000000ULL)capturing=other_capture(bh,child);
         U bus=find_bus();
-        int state=source_state(bh);
-        if(state==LIVE&&(!private_bus(bus,bh)||!integer(bus,'gone')))state=FREE;
+        char identity[HR_ID_SIZE];U writer=0;
+        int state=source_owner(bh,identity,&writer);
+        /* Never inherit a pending onset or warm output from a previous app. */
+        if(input.dev&&state==LIVE&&strcmp(boundApp,identity))release_all();
+        if(state==LIVE)strlcpy(boundApp,identity,sizeof boundApp);
         bool glitch=atomic_exchange(&fault,false);
         Q now=nanos();
         U pairedIn=mic_for(ap),current=integer(SYSTEM,'dIn ');
@@ -249,7 +259,7 @@ static int run(void){
             (output.dev&&(outID!=ap||outHz!=rate(ap)))){
             if(input.dev||output.dev||keeper.dev)release_all();
         }
-        int waitMs=8000;
+        int waitMs=(ap&&state==BUSY)?1200:8000;
         if(glitch){report("retrying");usleep(600000);continue;}
         if(paused){report("paused for handoff");waitMs=500;}
         else if(yielding){report("yielding to headset microphone");waitMs=200;}
@@ -291,12 +301,13 @@ int main(int argc,char **argv){
     umask(077);
     const char *home=getenv("HOME");
     if(home&&home[0]=='/'&&snprintf(preference,sizeof preference,
-        "%s/Library/Application Support/Live AirPods/prefer-internal-mic",home)>=(int)sizeof preference)
+        "%s/Library/Application Support/Headphone Relay Universal/prefer-internal-mic",home)>=(int)sizeof preference)
         preference[0]=0;
     if(!confstr(_CS_DARWIN_USER_TEMP_DIR,stateFile,sizeof stateFile)||
-       strlcat(stateFile,"live-airpods-monitor.state",sizeof stateFile)>=sizeof stateFile)return 4;
+       strlcat(stateFile,"hr-universal-monitor.state",sizeof stateFile)>=sizeof stateFile)return 4;
     if(!confstr(_CS_DARWIN_USER_TEMP_DIR,pauseFile,sizeof pauseFile)||
-       strlcat(pauseFile,"live-airpods-monitor.pause",sizeof pauseFile)>=sizeof pauseFile)return 4;
+       strlcat(pauseFile,"hr-universal-monitor.pause",sizeof pauseFile)>=sizeof pauseFile)return 4;
+    refresh_source_choice(); /* One-shot checks below. run() refreshes on every pass. */
     if(argc==2&&!strcmp(argv[1],"--test-reader")){
         U bh=source_device();
         if(!private_bus(find_bus(),bh)||source_state(bh)!=LIVE)return 9;
@@ -327,7 +338,7 @@ int main(int argc,char **argv){
     }
     if(argc!=1)return 2;
     char lock[PATH_MAX];
-    if(!confstr(_CS_DARWIN_USER_TEMP_DIR,lock,sizeof lock)||strlcat(lock,"live-airpods-monitor.lock",sizeof lock)>=sizeof lock)return 4;
+    if(!confstr(_CS_DARWIN_USER_TEMP_DIR,lock,sizeof lock)||strlcat(lock,"hr-universal-monitor.lock",sizeof lock)>=sizeof lock)return 4;
     int fd=open(lock,O_CREAT|O_RDWR|O_NOFOLLOW|O_CLOEXEC,0600);
     if(fd<0||flock(fd,LOCK_EX|LOCK_NB))return 5;
     return run();

@@ -26,8 +26,8 @@ static bool paths(void){
     struct stat s;
     if(!confstr(_CS_DARWIN_USER_TEMP_DIR,root,sizeof root)||stat(root,&s)||
        s.st_uid!=getuid()||(s.st_mode&077))return false;
-    return path(state,"live-airpods-monitor.state")&&path(pauseFile,"live-airpods-monitor.pause")&&
-           path(status,"live-audio-gm.state");
+    return path(state,"hr-universal-monitor.state")&&path(pauseFile,"hr-universal-monitor.pause")&&
+           path(status,"hr-universal-gm.state");
 }
 static void release_request(void){
     if(session>=0){
@@ -35,7 +35,7 @@ static void release_request(void){
     }
 }
 static bool request(void){
-    if(!path(lease,"live-audio-gm.XXXXXX"))return false;
+    if(!path(lease,"hr-universal-gm.XXXXXX"))return false;
     session=mkstemp(lease);
     if(session<0)return false;
     fcntl(session,F_SETFD,FD_CLOEXEC);
@@ -66,7 +66,7 @@ static void report(const char *msg){
     if(!strcmp(msg,last)&&nanos()-when<5000000000ULL)return;
     snprintf(last,sizeof last,"%s",msg);when=nanos();
     char tmp[PATH_MAX];
-    if(!path(tmp,"live-audio-gm.state.XXXXXX"))return;
+    if(!path(tmp,"hr-universal-gm.state.XXXXXX"))return;
     int fd=mkstemp(tmp);
     if(fd<0)return;
     dprintf(fd,"%d %lld %s\n",getpid(),(long long)time(NULL),msg);
@@ -105,9 +105,9 @@ static const char *reason(Checks s){
     if(!s.headset)return "No active stereo AirPods";
     if(!s.sameOutput)return "Monitor not on those AirPods";
     if(!s.bus)return "Dedicated Live output unavailable";
-    if(!s.live)return "No exclusive Live source";
-    if(s.warm)return "Editing in Live, keeping existing output only";
-    return "Live playing through stereo AirPods";
+    if(!s.live)return "No single source app";
+    if(s.warm)return "Editing in the source app, keeping existing output only";
+    return "App playing through stereo AirPods";
 }
 /* Observation is deliberately separate from the login task. It cannot start a helper. */
 static void observe(int seconds){
@@ -157,7 +157,7 @@ int main(int argc,char **argv){
     *sep=0;
     if(snprintf(helper,sizeof helper,"%s/Live Session.app",exe)>=(int)sizeof helper||
        strcmp(argv[1],helper)||access(helper,R_OK))return 4;
-    char lock[PATH_MAX];if(!path(lock,"live-audio-gm.lock"))return 5;
+    char lock[PATH_MAX];if(!path(lock,"hr-universal-gm.lock"))return 5;
     int lockfd=open(lock,O_CREAT|O_RDWR|O_CLOEXEC|O_NOFOLLOW,0600);
     if(lockfd<0||flock(lockfd,LOCK_EX|LOCK_NB))return 6;
     signal(SIGTERM,finish);signal(SIGINT,finish);signal(SIGHUP,finish);

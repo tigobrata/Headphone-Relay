@@ -1,6 +1,8 @@
 # Headphone Relay privacy
 
-The audio monitor reads a dedicated BlackHole 2ch virtual input while a compatible Live output and AirPods are available. macOS calls this microphone access. The monitor opens no physical microphone. It checks which processes are using audio, device membership, sample rates and the frontmost app. Raw audio lives in memory and is never written to a recording by this app. Other apps using a shared virtual device can see its audio. Reserve BlackHole 2ch for Live.
+The audio monitor reads a dedicated BlackHole 2ch virtual input while the selected Headphone Relay output and AirPods are available. macOS calls this microphone access. The monitor opens no physical microphone. It checks which processes are using audio, device membership, sample rates and the frontmost app. Raw audio lives in memory and is never written to a recording by this app. Other apps using a shared virtual device can see its audio. Reserve BlackHole 2ch for Headphone Relay.
+
+Automatic mode accepts a single identifiable app using the dedicated output. Core Audio may show multiple instances under the same bundle identifier. These instances can mix. The optional Source App restriction saves only the app’s bundle identifier in a private file named `source-app` in the monitor’s Application Support folder. Returning to Automatic or uninstalling clears this preference. An identifier is a routing hint and does not authenticate a publisher.
 
 The app has no analytics, accounts, internet service, remote control server, code downloads or automatic updates. A user-selected link opens the BlackHole publisher’s website in the browser. The bundled developer timing script reads recent Bluetooth timing from the Mac’s local audio log. Keep diagnostic output private and share only redacted numbers.
 
@@ -16,8 +18,8 @@ The app has no analytics, accounts, internet service, remote control server, cod
 
 ## Menu bar and Dock
 
-The menu bar and Dock buttons use ordinary macOS controls. They need no Accessibility, screen recording or keyboard monitoring permission. When installed in Applications, setup adds a user login entry named local.headphonerelay.panel. It starts the controls without opening a window. They remain available with listening off. Reset Setup or uninstall removes that entry.
+The menu bar and Dock buttons use ordinary macOS controls. They need no Accessibility, screen recording or keyboard monitoring permission. When installed in Applications, setup adds a user login entry named local.headphonerelay.universal. It starts the controls without opening a window. They remain available with listening off. Reset Setup or uninstall removes that entry.
 
 ## Local data
 
-Per-user files are in the Live AirPods and Live AirPods Game Mode folders under Library/Application Support and matching local.live-airpods login entries under Library/LaunchAgents. A small list of helpers paused by the switch is stored under Library/Application Support/Headphone Relay Switch. Timing counters, flags, locks and activity state use the macOS per-user temporary folder. No automatic upload occurs. Removing the app moves known components to a private temporary directory and preserves earlier update backups, unrecognized files and external drivers. Temporary files can persist until macOS cleans them up. macOS retains its own logs and permissions. Review saved versions before removing them.
+Per-user files are in the Headphone Relay Universal and Headphone Relay Universal Game Mode folders under Library/Application Support and matching local.hr-universal login entries under Library/LaunchAgents. A small list of helpers paused by the switch is stored under Library/Application Support/Headphone Relay Universal Switch. Timing counters, flags, locks and activity state use the macOS per-user temporary folder. No automatic upload occurs. Removing the app moves known components to a private temporary directory and preserves earlier update backups, unrecognized files and external drivers. Temporary files can persist until macOS cleans them up. macOS retains its own logs and permissions. Review saved versions before removing them.

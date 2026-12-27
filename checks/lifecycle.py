@@ -53,10 +53,10 @@ esac''')
     put(dest/'Optional/Live AirPods Game Mode/Undo.command',r'''
 print undo >>"$HOME/called"
 [[ "$SCENARIO" != cancel ]] || exit 8
-if [[ -d "$HOME/Library/Application Support/Live AirPods Game Mode" ]]; then
-    /bin/mv "$HOME/Library/Application Support/Live AirPods Game Mode" "$(/usr/bin/mktemp -d "$HOME/saved.XXXXXXXX")/"
+if [[ -d "$HOME/Library/Application Support/Headphone Relay Universal Game Mode" ]]; then
+    /bin/mv "$HOME/Library/Application Support/Headphone Relay Universal Game Mode" "$(/usr/bin/mktemp -d "$HOME/saved.XXXXXXXX")/"
 fi
-for item in "$HOME/Library/LaunchAgents/local.live-airpods-game-mode.plist" "$HOME/addon" "$HOME/Library/LaunchAgents/local.live-airpods-banner-filter.plist"; do
+for item in "$HOME/Library/LaunchAgents/local.hr-universal-game-mode.plist" "$HOME/addon" "$HOME/Library/LaunchAgents/local.hr-universal-banner-filter.plist"; do
  if [[ -f "$item" ]]; then /bin/unlink "$item"; fi
 done''')
 def verify(online):
@@ -73,54 +73,54 @@ with tempfile.TemporaryDirectory(prefix="suite & user's ") as root:
     env={'HOME':str(home),'PATH':'/usr/bin:/bin:/usr/sbin:/sbin','LC_ALL':'C'}
     (home/'dummy.plist').write_bytes(plistlib.dumps({'inputFocusRequirementEnabled':True}))
     tmp=home/'tmp';tmp.mkdir()
-    d=home/'Library/Application Support/Live AirPods';d.parent.mkdir(parents=True)
-    label='local.live-airpods-stereo'
+    d=home/'Library/Application Support/Headphone Relay Universal';d.parent.mkdir(parents=True)
+    label='local.hr-universal-stereo'
     agent=home/('Library/LaunchAgents/'+label+'.plist');agent.parent.mkdir()
     park=d/'Paused.plist'
     exe=d/'Live AirPods.app/Contents/MacOS/LiveAirPods'
     pref=d/'prefer-internal-mic'
-    pause=tmp/'live-airpods-monitor.pause'
-    state=tmp/'live-airpods-monitor.state'
+    pause=tmp/'hr-universal-monitor.pause'
+    state=tmp/'hr-universal-monitor.state'
     receipt=d/'installed-by-live-airpods'
     service=home/'active';disabled=home/'disabled';bus=home/'bus';addon=home/'addon'
-    filterfile=agent.parent/'local.live-airpods-banner-filter.plist'
+    filterfile=agent.parent/'local.hr-universal-banner-filter.plist'
     put(home/'tmpStub','echo "$HOME/tmp/"')
     put(home/'service',r'''
 if [[ "$1" == print-disabled ]]; then
-    if [[ -f "$HOME/gmdisabled" ]]; then print '"local.live-airpods-game-mode" => disabled'; fi
+    if [[ -f "$HOME/gmdisabled" ]]; then print '"local.hr-universal-game-mode" => disabled'; fi
     exit 0
 fi
-if [[ "$1" == bootstrap && "$3" == */local.live-airpods-game-mode.plist ]]; then
+if [[ "$1" == bootstrap && "$3" == */local.hr-universal-game-mode.plist ]]; then
     [[ -f "$3" && ! -f "$HOME/gmdisabled" ]] || exit 5
     /usr/bin/touch "$HOME/addon"
-    print "18882 $(/bin/date +%s) Idle. No Game Mode request." >"$HOME/tmp/live-audio-gm.state"
+    print "18882 $(/bin/date +%s) Idle. No Game Mode request." >"$HOME/tmp/hr-universal-gm.state"
     exit 0
 fi
-if [[ "$2" == */local.live-airpods-game-mode ]]; then
+if [[ "$2" == */local.hr-universal-game-mode ]]; then
     case "$1" in
     print) [[ -f "$HOME/addon" ]] || exit 1
-        print "program = $HOME/Library/Application Support/Live AirPods Game Mode/Watcher"
+        print "program = $HOME/Library/Application Support/Headphone Relay Universal Game Mode/Watcher"
         print 'state = running';print 'pid = 18882';exit 0 ;;
     bootout) /bin/unlink "$HOME/addon";exit 0 ;;
     disable) /usr/bin/touch "$HOME/gmdisabled";exit 0 ;;
     enable) if [[ -f "$HOME/gmdisabled" ]]; then /bin/unlink "$HOME/gmdisabled"; fi ;;
     esac
 fi
-if [[ "$1" == print && "$2" != */local.live-airpods-stereo ]]; then
- [[ "$2" == */local.live-airpods-game-mode && -f "$HOME/addon" ]] || exit 1
+if [[ "$1" == print && "$2" != */local.hr-universal-stereo ]]; then
+ [[ "$2" == */local.hr-universal-game-mode && -f "$HOME/addon" ]] || exit 1
  exit 0
 fi
 case "$1" in
  print) [[ -f "$HOME/active" ]] || exit 1
-        print "program = $HOME/Library/Application Support/Live AirPods/Live AirPods.app/Contents/MacOS/LiveAirPods"
+        print "program = $HOME/Library/Application Support/Headphone Relay Universal/Live AirPods.app/Contents/MacOS/LiveAirPods"
         print 'state = running'
         print "pid = $(<"$HOME/active")" ;;
  bootstrap) [[ ! -e "$HOME/disabled" && -f "$3" ]] || exit 5
         if [[ "$SCENARIO" == failBoot && ! -f "$HOME/failed" ]]; then /usr/bin/touch "$HOME/failed"; exit 5; fi
         print 18881 > "$HOME/active"
-        print '18881 idle, AirPods released\nsource=0 output=0 keep=0 inputBlocks=0' >"$HOME/tmp/live-airpods-monitor.state" ;;
+        print '18881 idle, AirPods released\nsource=0 output=0 keep=0 inputBlocks=0' >"$HOME/tmp/hr-universal-monitor.state" ;;
  disable) /usr/bin/touch "$HOME/disabled" ;;
- enable) if [[ "$2" != */local.live-airpods-stereo ]]; then
+ enable) if [[ "$2" != */local.hr-universal-stereo ]]; then
             print -r -- "$2" >>"$HOME/enabled-addons"
             exit 0
          fi
@@ -131,7 +131,7 @@ case "$1" in
 esac''')
     put(home/'hardware',r'''
 case "$1" in
- --release-automatic) /bin/unlink "$HOME/Library/Application Support/Live AirPods/auto-recording" ;;
+ --release-automatic) /bin/unlink "$HOME/Library/Application Support/Headphone Relay Universal/auto-recording" ;;
  --check) [[ "$SCENARIO" != noDriver ]] || exit 3 ;;
  --check-removal) [[ "$SCENARIO" != busy ]] || exit 10
     [[ "$SCENARIO" != missing ]] || exit 9 ;;
@@ -215,6 +215,11 @@ esac''')
     call('Install');verify(True);assert not pause.exists()
     call('Manage','on');verify(True)
     print('PASS • fresh, no driver, parked retry, repeated On and Off, cancellation, failed bootstrap and recovery')
+    source=d/'source-app'
+    source.symlink_to(saved/'marker');call('Uninstall',fail=True);verify(True);source.unlink()
+    source.write_text('HRSource1 example.future\nforeign\n');source.chmod(0o600)
+    call('Uninstall',fail=True);verify(True)
+    source.write_text('HRSource1 example.future\n')
     pref.write_text('changed');call('Uninstall',fail=True);verify(True);pref.unlink()
     pref.symlink_to(saved/'marker');call('Uninstall',fail=True);verify(True);pref.unlink()
     pause.write_text('bad!!!');call('Uninstall',fail=True);verify(True);pause.unlink()
@@ -227,17 +232,17 @@ esac''')
     pref.touch(mode=0o600);pause.write_text('pause\n')
     fixture_addon()
     (home/'enabled-addons').write_text('')
-    sw=d.parent/'Headphone Relay Switch';sw.mkdir(exist_ok=True)
+    sw=d.parent/'Headphone Relay Universal Switch';sw.mkdir(exist_ok=True)
     marker=sw/'paused';marker.write_text('unknown.job\n')
     call('Uninstall',fail=True)
     assert marker.exists() and addon.exists()
-    marker.write_text('local.live-airpods-game-mode\nlocal.live-airpods-banner-filter\n')
+    marker.write_text('local.hr-universal-game-mode\nlocal.hr-universal-banner-filter\n')
     call('Uninstall',scenario='missing')
     assert not sw.exists() and (home/'enabled-addons').read_text().splitlines()==[
-        f'gui/{os.getuid()}/local.live-airpods-game-mode',f'gui/{os.getuid()}/local.live-airpods-banner-filter']
+        f'gui/{os.getuid()}/local.hr-universal-game-mode',f'gui/{os.getuid()}/local.hr-universal-banner-filter']
     print('PASS • removal clears only recorded pauses and preserves an unknown switch record')
     assert bus.exists() and not addon.exists() and not filterfile.exists()
-    assert not any(x.exists() for x in [service,agent,park,receipt,exe,pref,pause])
+    assert not any(x.exists() for x in [service,agent,park,receipt,exe,pref,pause,source])
     assert (saved/'marker').read_text()=='unchanged'
     call('Uninstall');call('Install');verify(True)
     call('Uninstall');assert not bus.exists()

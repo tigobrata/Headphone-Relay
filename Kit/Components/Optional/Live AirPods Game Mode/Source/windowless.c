@@ -29,7 +29,7 @@ int main(int argc,char **argv){
     if(argc!=4||strcmp(argv[1],"--during-live")||!confstr(_CS_DARWIN_USER_TEMP_DIR,root,sizeof root))return 2;
     manager=(pid_t)strtol(argv[2],NULL,10);
     if(strlen(argv[3])!=6||strspn(argv[3],"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")!=6)return 2;
-    int n=snprintf(token,sizeof token,"%slive-audio-gm.%s",root,argv[3]);
+    int n=snprintf(token,sizeof token,"%shr-universal-gm.%s",root,argv[3]);
     if(n<=0||n>=(int)sizeof token||!valid())return 2;
     pthread_t guard;
     if(pthread_create(&guard,NULL,guard_loop,NULL))return 3;

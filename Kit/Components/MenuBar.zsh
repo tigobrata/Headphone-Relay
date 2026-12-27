@@ -11,11 +11,11 @@ fail(){ print -ru2 -- "$1"; exit 2; }
 action=$1
 [[ $HOME == /* && $HOME != */ && $HOME != *$'\n'* && -d $HOME && -O $HOME ]] || exit 2
 folder=$HOME/Library/LaunchAgents
-name=local.headphonerelay.panel
+name=local.headphonerelay.universal
 entry=$folder/$name.plist
 bundle=${0:A:h:h:h:h:h}
-system='/Applications/Headphone Relay.app'
-localapp="$HOME/Applications/Headphone Relay.app"
+system='/Applications/Headphone Relay Universal.app'
+localapp="$HOME/Applications/Headphone Relay Universal.app"
 here(){ [[ -e "$1" || -L "$1" ]]; }
 if [[ $action == install && $bundle != "$system" && $bundle != "$localapp" ]]; then
     # A local build, a mounted image or a temporary copy is never a login path.

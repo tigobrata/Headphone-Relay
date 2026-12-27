@@ -8,7 +8,7 @@ set -eu
 setopt pipefail
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 umask 077
-recording="$HOME/Library/Application Support/Live AirPods/recording-mode"
+recording="$HOME/Library/Application Support/Headphone Relay Universal/recording-mode"
 if [[ -e "$recording" || -L "$recording" ]]; then
     print -ru2 -- 'Finish recording and choose Restore in Headphone Relay first.'
     exit 2
@@ -25,10 +25,10 @@ power=$kit/Power.command
 undo="$kit/Optional/Live AirPods Game Mode/Undo.command"
 dom=gui/$UID
 agents=$HOME/Library/LaunchAgents
-gmdir="$HOME/Library/Application Support/Live AirPods Game Mode"
-gmlabels=(local.live-airpods-game-mode local.live-airpods-banner-filter)
+gmdir="$HOME/Library/Application Support/Headphone Relay Universal Game Mode"
+gmlabels=(local.hr-universal-game-mode local.hr-universal-banner-filter)
 tmp=$(/usr/bin/getconf DARWIN_USER_TEMP_DIR)
-lock=${tmp}live-airpods-lifecycle.lock
+lock=${tmp}hr-universal-lifecycle.lock
 here(){ [[ -e $1 || -L $1 ]]; }
 plain(){ [[ -f $1 && ! -L $1 && -O $1 && "$(/usr/bin/stat -f %l "$1")" == 1 ]]; }
 addon(){
