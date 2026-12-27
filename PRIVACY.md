@@ -20,6 +20,10 @@ The app has no analytics, accounts, internet service, remote control server, cod
 
 The menu bar and Dock buttons use ordinary macOS controls. They need no Accessibility, screen recording or keyboard monitoring permission. When installed in Applications, setup adds a user login entry named local.headphonerelay.panel. It starts the controls without opening a window. They remain available with listening off. Reset Setup or uninstall removes that entry.
 
+## Uninstaller
+
+The companion checks the matching app in Applications, compares its files against a local manifest and checks whether the app is running. It invokes the bundled removal routine after confirmation. The main app moves to the Trash only after cleanup and another file check. No file list is uploaded.
+
 ## Local data
 
 Per-user files are in the Live AirPods and Live AirPods Game Mode folders under Library/Application Support and matching local.live-airpods login entries under Library/LaunchAgents. A small list of helpers paused by the switch is stored under Library/Application Support/Headphone Relay Switch. Timing counters, flags, locks and activity state use the macOS per-user temporary folder. No automatic upload occurs. Removing the app moves known components to a private temporary directory and preserves earlier update backups, unrecognized files and external drivers. Temporary files can persist until macOS cleans them up. macOS retains its own logs and permissions. Review saved versions before removing them.

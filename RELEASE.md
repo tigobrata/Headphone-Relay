@@ -8,9 +8,15 @@ One setup installs the monitor, automatic Game Mode requests and recording prote
 
 The ordinary listening queue is unchanged. The software target at 48 kHz with 512-frame input and output blocks is 1,024 frames, about 21.3 ms. This excludes Bluetooth, Live, plug-ins and output hardware.
 
+## Uninstaller checks
+
+The uninstaller checks the installed edition against the files from the same download. Copies containing altered, extra or linked files were rejected in disposable directories. Simulated installation tests covered interrupted removal, busy outputs, repeated removal and preservation of backups. A real uninstall on a production Mac was not performed. Rebuild the companion for a locally built app with the following command.
+
+    python3 -I -B Uninstaller/package.py "../RelayBuild/Headphone Relay.app" ../With-Uninstaller.zip
+
 ## Versions in this download
 
-Use **0.3.6** for support requests. The app and its helpers have separate version numbers. The table matches the four bundles in the published ZIP.
+Use **0.3.6** for support requests. The app and its helpers have separate version numbers. The table lists the four bundles inside the listening app. The ZIP also includes **Uninstall Headphone Relay 0.3.6** as a separate application. The original listening app is byte-for-byte unchanged.
 
 | Component | Source file | Version | Build |
 | --- | --- | --- | --- |

@@ -1,16 +1,18 @@
 # Version history
 
-[Download 0.3.6 for Mac](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/e7393e88c21c4f60af704a962a8184945a24a548/Headphone-Relay-0.3.6-macOS.zip) · [Stable source checkpoint](https://github.com/tigobrata/Headphone-Relay/tree/stable-0.3.6) · [Latency tests](https://github.com/tigobrata/Headphone-Relay/blob/stable-0.3.6/RELEASE.md#latency-tests)
+[Download 0.3.6 for Mac](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/main/Headphone-Relay-0.3.6-with-Uninstaller-macOS.zip) · [Stable source checkpoint](https://github.com/tigobrata/Headphone-Relay/tree/stable-0.3.6) · [Latency tests](https://github.com/tigobrata/Headphone-Relay/blob/stable-0.3.6/RELEASE.md#latency-tests)
 
 **Upgrading from 0.3.4?** Click the headphones to see the switch, then use the switch to change playback. The audio engine is unchanged. The Mac download is a beta with an ad hoc signature and no Apple notarization.
 
 ## 0.4.0 · Experimental Universal preview
 
-[Download the preview](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/d4c10450c820cffb0592aea37900b94309001486/Headphone-Relay-Universal-0.4.0-experimental-macOS.zip) · [Setup and test coverage](https://github.com/tigobrata/Headphone-Relay/tree/experimental-universal)
+[Download the preview](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/experimental-universal/Headphone-Relay-Universal-0.4.0-experimental-with-Uninstaller-macOS.zip) · [Setup and test coverage](https://github.com/tigobrata/Headphone-Relay/tree/experimental-universal)
 
 Select **Headphone Relay** as the output in a compatible app. The preview follows the active source automatically or lets you limit it to one app. Real playback in other DAWs still needs testing. This is a separate experiment. Keep 0.3.6 for Ableton sessions you rely on.
 
 ## 0.3.6 · Current Ableton beta
+
+- The refreshed ZIP includes **Uninstall Headphone Relay**. Its checksum changed because it includes the companion. All 42 files in the listening app are unchanged.
 
 - Clicking the menu bar icon opens a small row with the app name, current state and On/Off switch. Opening and dismissing it leaves playback alone. The Dock controls remain available.
 - Added the Mac ZIP to the repository file list and documented the timing tests. The estimate on one Mac was about 171 ms directly and 72 ms with the relay after Game Mode settled. The 30 ms reading covered the Bluetooth portion alone.

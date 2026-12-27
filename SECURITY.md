@@ -6,6 +6,10 @@ The downloadable beta has an ad hoc signature. It has no Developer ID signature 
 
 Download the app from this repository only. Compare the ZIP with the SHA-256 shown on the download page if you can. A matching checksum confirms the published bytes. It cannot verify the publisher or prove the software is safe. For an unidentified developer warning, follow [Apple’s opening guidance](https://support.apple.com/en-us/102445) only if you trust the source. Stop if macOS reports damage, tampering or malware.
 
+## Removing this version
+
+Use **Uninstall Headphone Relay** from this ZIP. It is ad hoc signed, verifies the installed app and asks for confirmation before removal. If the check fails, keep the app and use its own removal option or obtain a matching copy. [Removal steps](README.md#uninstall).
+
 ## Report a problem
 
 For ordinary setup or playback problems, use a GitHub issue. Include only the app version, macOS version, Live version, buffer size, sample rate and short steps to reproduce.

@@ -1,8 +1,8 @@
 # Headphone Relay
 
-[**Download Headphone Relay for Mac · 0.3.6 beta (ZIP)**](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/e7393e88c21c4f60af704a962a8184945a24a548/Headphone-Relay-0.3.6-macOS.zip) · [Version history](CHANGELOG.md) · [Component versions](RELEASE.md#versions-in-this-download)
+[**Download Headphone Relay for Mac · 0.3.6 beta (ZIP)**](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/main/Headphone-Relay-0.3.6-with-Uninstaller-macOS.zip) · [Version history](CHANGELOG.md) · [Uninstall](#uninstall) · [Component versions](RELEASE.md#versions-in-this-download)
 
-**Using Logic Pro, FL Studio or another app?** [Try Universal 0.4.0 (experimental ZIP)](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/d4c10450c820cffb0592aea37900b94309001486/Headphone-Relay-Universal-0.4.0-experimental-macOS.zip) · [Setup and source](https://github.com/tigobrata/Headphone-Relay/tree/experimental-universal)
+**Using Logic Pro, FL Studio or another app?** [Try Universal 0.4.0 (experimental ZIP)](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/experimental-universal/Headphone-Relay-Universal-0.4.0-experimental-with-Uninstaller-macOS.zip) · [Setup and source](https://github.com/tigobrata/Headphone-Relay/tree/experimental-universal)
 
 The preview is for apps that let you select an audio output. Playback in Logic Pro and FL Studio is untested. Use a clean test Mac and keep 0.3.6 on your production Mac. Install only one version per Mac.
 
@@ -29,7 +29,7 @@ These are playback estimates. We didn’t time a physical keypress all the way t
 
 You’ll need an Apple silicon Mac with macOS 15 or later, AirPods and Ableton Live. Live can run natively or under Rosetta. Hardware testing so far is on macOS 26.5. The download runs without developer tools.
 
-1. Unzip the download and drag **Headphone Relay** into **Applications**. Install [BlackHole 2ch](https://existential.audio/blackhole/) separately and reserve it for Live. Keep your usual Mac input and output.
+1. Unzip and move **Headphone Relay** to **Applications**. Keep **Uninstall Headphone Relay** for later. Install [BlackHole 2ch](https://existential.audio/blackhole/) separately and reserve it for Live. Keep your usual Mac input and output.
 2. With playback stopped, open **Headphone Relay** from Applications and choose **Set Up**. Approve the Mac-wide Game Mode changes described below. If macOS asks for microphone access, **Live AirPods** needs it to read the BlackHole virtual input.
 3. In **Live → Settings → Audio**, choose **Live AirPods (0 In, 2 Out)** as output. Set **48 kHz**, **512 samples** and **Main 1/2**. For playback only, choose **No Device** as input.
 4. Select your stereo AirPods in Mac Sound. Press Play at low volume. You can now close the window.
@@ -42,7 +42,7 @@ You’ll need an Apple silicon Mac with macOS 15 or later, AirPods and Ableton L
 SHA-256 of the 0.3.6 download
 
 ```text
-db8605e24b6baa8af93b36627ed5aacb099fe0cf47c2bd9eb8c0f813f311ce25
+d14a0f3be93f31d671e01ed8f2d745be70e602cb540fe4091787672027dcb9bb
 ```
 
 A matching digest confirms you have the same file. See [security notes](SECURITY.md) for what it can verify.
@@ -59,6 +59,14 @@ A matching digest confirms you have the same file. See [security notes](SECURITY
 **Off** stops monitoring and the relay’s Game Mode requests. Live stays silent on this output until you turn it on again. Closing the window keeps the menu bar and Dock controls available. They return at login. **Quit Headphone Relay** closes the controls and leaves your audio choice in place. Reopen the app from Applications to bring them back.
 
 **What setup changes** — Administrator approval relaxes two Mac-wide Game Mode requirements. Other games can use Game Mode in the background or outside full screen, which can slow other apps. This persists through Off. **Settings → Maintenance → Reset Setup** restores the saved settings. **Uninstall Headphone Relay** also removes the device after you select another Live output.
+
+## Uninstall
+
+1. Stop playback and recording. Choose a different output in every open Live instance.
+2. Quit **Headphone Relay** with Command-Q. Open **Uninstall Headphone Relay** from this download.
+3. Confirm **Uninstall**. macOS may ask to restore the saved Game Mode preferences. The uninstaller removes the helpers and login items, checks the dedicated output and moves the matching app to the Trash. BlackHole, projects and backups stay in place.
+
+If you use a different build, open its own **Settings → Maintenance → Uninstall Headphone Relay** before moving that app to the Trash. If you enabled the optional banner filter, remove its Accessibility permission in System Settings.
 
 ## Build from source (optional)
 
