@@ -4,6 +4,12 @@
 
 **Upgrading from 0.3.4?** Click the headphones to see the switch, then use the switch to change playback. The audio engine is unchanged. The Mac download is a beta with an ad hoc signature and no Apple notarization.
 
+## 0.4.0 · Experimental Universal preview
+
+[Download the preview](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/d4c10450c820cffb0592aea37900b94309001486/Headphone-Relay-Universal-0.4.0-experimental-macOS.zip) · [Setup and test coverage](https://github.com/tigobrata/Headphone-Relay/tree/experimental-universal)
+
+Select **Headphone Relay** as the output in a compatible app. The preview follows the active source automatically or lets you limit it to one app. Real playback in other DAWs still needs testing. This is a separate experiment. Keep 0.3.6 for Ableton sessions you rely on.
+
 ## 0.3.6 · Current Ableton beta
 
 - Clicking the menu bar icon opens a small row with the app name, current state and On/Off switch. Opening and dismissing it leaves playback alone. The Dock controls remain available.

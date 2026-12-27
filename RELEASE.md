@@ -8,6 +8,21 @@ One setup installs the monitor, automatic Game Mode requests and recording prote
 
 The ordinary listening queue is unchanged. The software target at 48 kHz with 512-frame input and output blocks is 1,024 frames, about 21.3 ms. This excludes Bluetooth, Live, plug-ins and output hardware.
 
+## Versions in this download
+
+Use **0.3.6** for support requests. The app and its helpers have separate version numbers. The table matches the four bundles in the published ZIP.
+
+| Component | Source file | Version | Build |
+| --- | --- | --- | --- |
+| App and menu bar | `panel.plist` | 0.3.6 | 36 |
+| Audio monitor | `monitor.plist` | 0.3.2 | 32 |
+| Optional banner filter | `banner.plist` | 0.3.0 | 30 |
+| Game Mode session | `session.plist` | 0.3.0 | 30 |
+
+Setup checks for monitor 0.3.2 when it verifies an existing installation. Changing its version label alone would break that check.
+
+Run `python3 -I -B checks/release.py` from the repository root to compare the source, ZIP and release documentation.
+
 ## Latency tests
 
 Earlier hardware trials used stereo AirPods Pro, BlackHole 2ch, an Apple M4 Pro, macOS 26.5 and Live 12.1.11 running under Rosetta at 48 kHz with 512-sample blocks. The following results come from development builds on one Mac.

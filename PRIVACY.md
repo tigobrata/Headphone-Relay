@@ -1,4 +1,6 @@
-# Headphone Relay privacy
+# Privacy · Headphone Relay 0.3.6 for Ableton Live
+
+Opening the menu bar panel shows the current switch state. Only changing the switch starts or stops monitoring. See [component versions](RELEASE.md#versions-in-this-download).
 
 The audio monitor reads a dedicated BlackHole 2ch virtual input while a compatible Live output and AirPods are available. macOS calls this microphone access. The monitor opens no physical microphone. It checks which processes are using audio, device membership, sample rates and the frontmost app. Raw audio lives in memory and is never written to a recording by this app. Other apps using a shared virtual device can see its audio. Reserve BlackHole 2ch for Live.
 

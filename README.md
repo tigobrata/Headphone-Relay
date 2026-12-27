@@ -1,6 +1,10 @@
 # Headphone Relay
 
-[**Download Headphone Relay for Mac · 0.3.6 beta (ZIP)**](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/e7393e88c21c4f60af704a962a8184945a24a548/Headphone-Relay-0.3.6-macOS.zip) · [Version history](CHANGELOG.md)
+[**Download Headphone Relay for Mac · 0.3.6 beta (ZIP)**](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/e7393e88c21c4f60af704a962a8184945a24a548/Headphone-Relay-0.3.6-macOS.zip) · [Version history](CHANGELOG.md) · [Component versions](RELEASE.md#versions-in-this-download)
+
+**Using Logic Pro, FL Studio or another app?** [Try Universal 0.4.0 (experimental ZIP)](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/d4c10450c820cffb0592aea37900b94309001486/Headphone-Relay-Universal-0.4.0-experimental-macOS.zip) · [Setup and source](https://github.com/tigobrata/Headphone-Relay/tree/experimental-universal)
+
+The preview is for apps that let you select an audio output. Playback in Logic Pro and FL Studio is untested. Use a clean test Mac and keep 0.3.6 on your production Mac. Install only one version per Mac.
 
 Play Ableton Live through your AirPods with less Bluetooth delay. Headphone Relay asks macOS for Game Mode when Live plays through your AirPods. If they switch to your phone, Live waits silently. It won’t jump to the Mac speakers.
 
