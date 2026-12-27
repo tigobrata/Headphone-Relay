@@ -1,10 +1,10 @@
 # Headphone Relay
 
-[**Download Headphone Relay for Mac · 0.3.3 beta (ZIP)**](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/f77920a388364202a50555acd7fe91e70b93e8f3/Headphone-Relay-0.3.3-macOS.zip)
+[**Download Headphone Relay for Mac · 0.3.4 beta (ZIP)**](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/20bf255e211007e473f779a7f0304075924ba279/Headphone-Relay-0.3.4-macOS.zip)
 
 Play Ableton Live through your AirPods with less Bluetooth delay. Headphone Relay asks macOS for Game Mode when Live plays through your AirPods. If they switch to your phone, Live waits silently. It won’t jump to the Mac speakers.
 
-**Click the headphones in the Mac menu bar to turn it off. Click the muted speaker to turn it back on.** Right-click for the window or to quit the menu bar control. Closing the window keeps the switch available.
+**Click the headphones in the Mac menu bar to turn it off. Click the muted speaker to turn it back on.** If the menu bar is full, **right-click Headphone Relay in the Dock** and choose **Turn Headphone Relay Off** or **On**. Click its Dock icon to open the window.
 
 <img src="docs/monitoring.png" width="356" alt="Headphone Relay with one switch turned on, ready for playback">
 
@@ -22,10 +22,10 @@ You’ll need an Apple silicon Mac with macOS 15 or later, AirPods and Ableton L
 <details>
 <summary>Verify the ZIP</summary>
 
-SHA-256 of the 0.3.3 download
+SHA-256 of the 0.3.4 download
 
 ```text
-d2a4b9e9e40e686dd3dd94d7b726018dca66fa618cb8080e86f237012ce66513
+f0f04cbbfbd0639b283b3bfa1b800f5cf946cf437056da2b6bc8660f2d24333b
 ```
 
 A matching digest confirms you have the same file. See [security notes](SECURITY.md) for what it can verify.
@@ -39,7 +39,7 @@ A matching digest confirms you have the same file. See [security notes](SECURITY
 - **Switching devices** — Select the AirPods on your iPhone if they don’t switch automatically. The relay goes silent when they leave. Select them again in Mac Sound to return.
 - **Screen recording** — During supported macOS system recordings the relay tries to keep a single path to the AirPods so the recording gets one copy while you keep listening. A transition can briefly interrupt or overlap audio. Start recording before playback and check a short take. See [recording limits](Kit/Guide.txt).
 
-**Off** stops monitoring and the relay’s Game Mode requests. Live stays silent on this output until you turn it on again. The menu bar button stays available across logins. **Quit Menu Bar** hides the control and leaves your audio choice in place. Reopen Headphone Relay from Applications to bring it back.
+**Off** stops monitoring and the relay’s Game Mode requests. Live stays silent on this output until you turn it on again. Closing the window keeps the menu bar and Dock controls available. They return at login. **Quit Headphone Relay** closes the controls and leaves your audio choice in place. Reopen the app from Applications to bring them back.
 
 **What setup changes** — Administrator approval relaxes two Mac-wide Game Mode requirements. Other games can use Game Mode in the background or outside full screen, which can slow other apps. This persists through Off. **Settings → Maintenance → Reset Setup** restores the saved settings. **Uninstall Headphone Relay** also removes the device after you select another Live output.
 

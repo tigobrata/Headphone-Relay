@@ -5,7 +5,7 @@ from pathlib import Path
 src=Path(__file__).resolve().parent
 comp=src/'Kit/Components'
 gm=Path('Optional/Live AirPods Game Mode')
-version='0.3.3'
+version='0.3.4'
 def run(*a,**kw):
     subprocess.run(list(map(str,a)),check=True,**kw)
 def sha(f):return hashlib.sha256(f.read_bytes()).hexdigest()

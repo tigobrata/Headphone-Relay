@@ -14,9 +14,9 @@ The app has no analytics, accounts, internet service, remote control server, cod
 - Restoring the built-in mic after a matching idle AirPods reconnect changes the system input for every app. Turning the preference off stops further changes. Select your preferred input in System Settings.
 - The optional banner filter uses broad Accessibility permission to examine notification UI around the helper’s own Game Mode transitions. The filter can miss an alert or dismiss another matching one. Notification text is not retained. Revoke the grant after removal. No Python permission is required for the app.
 
-## Menu bar
+## Menu bar and Dock
 
-The menu bar button uses ordinary macOS controls. It needs no Accessibility, screen recording or keyboard monitoring permission. When installed in Applications, setup adds a user login entry named local.headphonerelay.panel. It opens the control without opening a window. The icon remains available with listening off. Reset Setup or uninstall removes that entry.
+The menu bar and Dock buttons use ordinary macOS controls. They need no Accessibility, screen recording or keyboard monitoring permission. When installed in Applications, setup adds a user login entry named local.headphonerelay.panel. It starts the controls without opening a window. They remain available with listening off. Reset Setup or uninstall removes that entry.
 
 ## Local data
 

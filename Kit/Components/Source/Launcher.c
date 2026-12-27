@@ -1,5 +1,5 @@
 /* The panel and menu bar share one action dispatcher and one verified state.
-   Closing the panel leaves the status item available after setup.
+   Closing the panel leaves the menu bar and Dock controls available.
    Load AppKit as in the other C targets. All geometry is in points. */
 #include <unistd.h>
 #include <stdlib.h>
@@ -347,9 +347,30 @@ static void hitBar(Obj self,Obj cmd,Obj sender){
         FN(signed char,Obj,Point,Obj)(barMenu,sel("popUpMenuPositioningItem:atLocation:inView:"),NULL,(Point){0,-5},barButton);
     }else toggleBar();
 }
+// AppKit can clip a status item on a crowded display even when isVisible
+// is true. Keep a second way to reach the same action from the running app.
+static void dockSwitch(Obj self,Obj cmd,Obj sender){
+    int shown=(int)FN(I)(sender,sel("tag"));
+    if((shown==OFF&&state==READY)||(shown==ON&&state==STOPPED))toggleBar();
+}
+static Obj dockMenu(Obj self,Obj cmd,Obj application){
+    Obj menu=N(N(obj("NSMenu"),"init"),"autorelease");
+    BOOL(menu,"setAutoenablesItems:",0);
+    if(state==READY||state==STOPPED){
+        Obj item=menuItem(menu,state==READY?"Turn Headphone Relay Off":"Turn Headphone Relay On",state==READY?OFF:ON);
+        SET(item,"setAction:",sel("dockSwitch:"));
+        BOOL(item,"setEnabled:",!switching&&!quitting&&(!busy()||job==CHECK));
+        divide(menu);
+    }
+    Obj item=menuItem(menu,"Open Headphone Relay…",0);
+    SET(item,"setTarget:",target);
+    SET(item,"setAction:",sel("openPanel:"));
+    return menu;
+}
 static void installBar(void){
     Obj bar=N(cls("NSStatusBar"),"systemStatusBar");
     statusItem=N(FN(Obj,double)(bar,sel("statusItemWithLength:"),-1.0),"retain");
+    SET(statusItem,"setAutosaveName:",str("HeadphoneRelay"));
     barButton=N(statusItem,"button");
     if(!barButton)return;
     const char *symbols[]={"speaker.slash","headphones","headphones.badge.exclamationmark","ellipsis"};
@@ -365,7 +386,7 @@ static void installBar(void){
     Obj item=menuItem(barMenu,"Open Headphone Relay…",0);
     SET(item,"setTarget:",target);SET(item,"setAction:",sel("openPanel:"));
     divide(barMenu);
-    item=menuItem(barMenu,"Quit Menu Bar",0);
+    item=menuItem(barMenu,"Quit Headphone Relay",0);
     SET(item,"setTarget:",target);SET(item,"setAction:",sel("quitPanel:"));
     drawBar();
 }
@@ -386,7 +407,7 @@ static int panel(void){
     cls=dlsym(RTLD_DEFAULT,"objc_getClass");sel=dlsym(RTLD_DEFAULT,"sel_registerName");
     msg=dlsym(RTLD_DEFAULT,"objc_msgSend");if(!cls||!sel||!msg)return 3;
     Obj pool=N(obj("NSAutoreleasePool"),"init");app=N(cls("NSApplication"),"sharedApplication");
-    FN(signed char,I)(app,sel("setActivationPolicy:"),background?1:0);
+    FN(signed char,I)(app,sel("setActivationPolicy:"),0);
     Obj (*newClass)(Obj,const char*,size_t)=dlsym(RTLD_DEFAULT,"objc_allocateClassPair");
     void (*reg)(Obj)=dlsym(RTLD_DEFAULT,"objc_registerClassPair");
     signed char (*method)(Obj,Obj,void*,const char*)=dlsym(RTLD_DEFAULT,"class_addMethod");
@@ -394,6 +415,8 @@ static int panel(void){
     Obj handler=newClass(cls("NSObject"),"HRPanelAction",0);
     if(!handler||!method(handler,sel("choose:"),(void*)choose,"v@:@"))return 3;
     if(!method(handler,sel("hitBar:"),(void*)hitBar,"v@:@")||
+       !method(handler,sel("applicationDockMenu:"),(void*)dockMenu,"@@:@")||
+       !method(handler,sel("dockSwitch:"),(void*)dockSwitch,"v@:@")||
        !method(handler,sel("openPanel:"),(void*)openPanel,"v@:@")||
        !method(handler,sel("quitPanel:"),(void*)quitPanel,"v@:@")||
        !method(handler,sel("applicationShouldHandleReopen:hasVisibleWindows:"),(void*)reopenPanel,"c@:@c")||
@@ -437,7 +460,6 @@ static int panel(void){
     while(!quitting||busy()){
         if(reopen&&!quitting){
             reopen=false;
-            FN(signed char,I)(app,sel("setActivationPolicy:"),0);
             SET(window,"makeKeyAndOrderFront:",NULL);
             BOOL(app,"activateIgnoringOtherApps:",1);
             if(!busy())refresh();
@@ -450,10 +472,7 @@ static int panel(void){
         if(busy())pollTask();
         if(deferredClick&&!busy()&&!quitting){deferredClick=false;toggleBar();}
         bool visible=FN(signed char)(window,sel("isVisible"))||FN(signed char)(window,sel("isMiniaturized"));
-        if(!visible&&wasVisible){
-            if(!barButton||state==FRESH)quitting=true;
-            else FN(signed char,I)(app,sel("setActivationPolicy:"),1);
-        }
+        if(!visible&&wasVisible&&state==FRESH)quitting=true;
         wasVisible=visible;
         double now=FN(double)(cls("NSDate"),sel("timeIntervalSinceReferenceDate"));
         if(!busy()&&!quitting&&now>next){
