@@ -10,20 +10,16 @@ Play Ableton Live through your AirPods with less Bluetooth delay. Headphone Rela
 
 ## How much faster was it?
 
-**macOS reported 150 ms of Bluetooth delay before playback and 30 ms once Game Mode settled.** That’s a 120 ms reduction (80%) in the Bluetooth part of the audio path on our test Mac.
+**About 171 ms before and 72 ms with Headphone Relay** once Game Mode settled. That’s roughly **100 ms less playback delay** on our test Mac.
 
-| Bluetooth timing on the same pair of AirPods Pro | Delay reported by macOS |
+| Ableton Live output | Estimated playback delay |
 | --- | ---: |
-| Connected, before playback with Game Mode off | 150 ms |
-| During the transition into Game Mode | 60 ms |
-| Playing Live with Game Mode settled | **30 ms** |
-| After Stop and release of Game Mode | 150 ms |
+| AirPods Pro directly | 171 ms |
+| AirPods Pro through Headphone Relay with Game Mode settled | **72 ms** |
 
-We saw the change on three playback starts. Reaching 30 ms took several seconds. A short play can end before that happens.
+These are playback estimates. We didn’t time a physical keypress all the way to sound at the ear. We tested on an M4 Pro Mac with macOS 26.5, Live 12.1.11 under Rosetta, 48 kHz audio and a 512-sample buffer.
 
-**The relay also buffers audio.** Early test builds queued 144–219 ms after the Bluetooth change. With the queue fix we observed **1,024 frames at 48 kHz, or 21.3 ms**. That is still the target with 512-sample blocks. The earlier queue figures were from prototypes, so they don’t describe ordinary direct AirPods playback.
-
-We tested with Live 12.1.11 under Rosetta on an M4 Pro Mac running macOS 26.5. We read Bluetooth timing events and counted queued frames separately. We didn’t measure total key-to-ear latency. Live, instruments, plug-ins and output buffering all affect what you hear. [See the method and limits](RELEASE.md#latency-tests).
+**How we got 72 ms.** On three playback starts, macOS reported Bluetooth delay falling from 150 ms through 60 ms to 30 ms. The relay added about 21 ms of buffering. Starting with Live’s direct-output estimate, that gives **171 + 21 − 120 ≈ 72 ms**. The first notes can take longer. Game Mode took several seconds to settle, and short plays can end before it does. [Test method and limits](RELEASE.md#latency-tests).
 
 ## Set up once
 
