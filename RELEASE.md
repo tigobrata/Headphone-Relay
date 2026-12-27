@@ -2,9 +2,15 @@
 
 This branch is for compatibility testing. The [0.3.6 checkpoint](https://github.com/tigobrata/Headphone-Relay/tree/stable-0.3.6) preserves the Ableton version.
 
+## Uninstaller checks
+
+The uninstaller checks the installed edition against the files from the same download. Copies containing altered, extra or linked files were rejected in disposable directories. Simulated installation tests covered interrupted removal, busy outputs, repeated removal and preservation of backups. A real uninstall on a production Mac was not performed. Rebuild the companion for a locally built app with the following command.
+
+    python3 -I -B Uninstaller/package.py "../UniversalBuild/Headphone Relay Universal.app" ../With-Uninstaller.zip
+
 ## Versions in this download
 
-Use **0.4.0** for support requests. The app and its helpers have separate version numbers. The table matches the four bundles in the published ZIP.
+Use **0.4.0** for support requests. The app and its helpers have separate version numbers. The table lists the four bundles inside the listening app. The ZIP also includes **Uninstall Headphone Relay Universal 0.4.0** as a separate application. The original listening app is byte-for-byte unchanged.
 
 | Component | Source file | Version | Build |
 | --- | --- | --- | --- |

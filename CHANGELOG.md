@@ -2,6 +2,8 @@
 
 ## 0.4.0 · Experimental universal preview
 
+- The refreshed ZIP includes **Uninstall Headphone Relay Universal**. Its checksum changed because it includes the companion. All 42 files in the listening app are unchanged.
+
 - Follow one identifiable app using the dedicated Headphone Relay output. Optionally limit playback to a specific app in Settings.
 - Apply editing grace to the source app and bind recording transitions to the original process. Keep the existing buffer target.
 - Separate the preview app, output, login jobs, receipts and helper state from the Ableton beta. Refuse an existing installation that shares BlackHole or Game Mode settings.
@@ -9,7 +11,7 @@
 
 ## Ableton releases
 
-[Download 0.3.6 for Mac](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/e7393e88c21c4f60af704a962a8184945a24a548/Headphone-Relay-0.3.6-macOS.zip) · [Stable source checkpoint](https://github.com/tigobrata/Headphone-Relay/tree/stable-0.3.6) · [Latency tests](https://github.com/tigobrata/Headphone-Relay/blob/stable-0.3.6/RELEASE.md#latency-tests)
+[Download 0.3.6 for Mac](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/main/Headphone-Relay-0.3.6-with-Uninstaller-macOS.zip) · [Stable source checkpoint](https://github.com/tigobrata/Headphone-Relay/tree/stable-0.3.6) · [Latency tests](https://github.com/tigobrata/Headphone-Relay/blob/stable-0.3.6/RELEASE.md#latency-tests)
 
 **Upgrading from 0.3.4 to 0.3.6?** Click the headphones to see the switch, then use the switch to change playback. The audio engine is unchanged. The Mac download is a beta with an ad hoc signature and no Apple notarization.
 

@@ -29,7 +29,11 @@ check(f"-{release}-" in package.name and package.name in read("README.md"), "Che
 check(hashlib.sha256(package.read_bytes()).hexdigest() in read("README.md"), "Check download hash")
 with zipfile.ZipFile(package) as archive:
     entries = [plistlib.loads(archive.read(k)) for k in archive.namelist() if k.endswith("/Contents/Info.plist")]
-check(len(entries) == 4, "Expected four signed bundles")
+check(len(entries) == 5, "Expected four app bundles and one removal companion")
+companion = [i for i in entries if i["CFBundleIdentifier"] == panel["CFBundleIdentifier"] + ".uninstall"]
+check(len(companion) == 1 and version(companion[0]) == version(panel), "Uninstaller version mismatch")
+check(companion[0]["CFBundleName"] == "Uninstall " + panel["CFBundleName"], "Wrong uninstaller")
+entries.remove(companion[0])
 by_id = {i["CFBundleIdentifier"]: i for i in entries}
 for key in ("panel", "monitor", "banner", "session"):
     name = key + ".plist"
@@ -43,4 +47,4 @@ readme = read("README.md")
 if "Universal" not in package.name:
     check("/tree/experimental-universal" in readme and "Headphone-Relay-Universal-" in readme,
           "Link the experimental branch and download")
-print(f"Verified {release}, four bundle versions, download checksum and release documentation")
+print(f"Verified {release}, four bundle versions, uninstaller, download checksum and release documentation")

@@ -2,7 +2,7 @@
 
 **0.4.0 experimental · Apple silicon · macOS 15 or later**
 
-[Download the experimental Mac ZIP](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/d4c10450c820cffb0592aea37900b94309001486/Headphone-Relay-Universal-0.4.0-experimental-macOS.zip) · [Stable Ableton beta](https://github.com/tigobrata/Headphone-Relay/tree/main) · [Version history](CHANGELOG.md) · [Component versions](RELEASE.md#versions-in-this-download)
+[Download the experimental Mac ZIP](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/experimental-universal/Headphone-Relay-Universal-0.4.0-experimental-with-Uninstaller-macOS.zip) · [Stable Ableton beta](https://github.com/tigobrata/Headphone-Relay/tree/main) · [Version history](CHANGELOG.md) · [Uninstall](#uninstall) · [Component versions](RELEASE.md#versions-in-this-download)
 
 Select **Headphone Relay** as the stereo output in an app. With the AirPods selected in Mac Sound, the relay requests Game Mode when audio plays. It follows the app that owns the output and waits silently if the AirPods leave the Mac.
 
@@ -11,7 +11,7 @@ Select **Headphone Relay** as the stereo output in an app. With the AirPods sele
 ## Try it
 
 1. Install [BlackHole 2ch](https://existential.audio/blackhole/) and reserve it for this test. Leave the Mac’s output on the AirPods. Keep BlackHole and Headphone Relay out of the system defaults.
-2. Unzip the download, move **Headphone Relay Universal** into Applications and open it. With playback stopped, choose **Set Up**. Allow **Live AirPods** to read the BlackHole virtual input if asked. The monitor never opens a physical microphone.
+2. Unzip and move **Headphone Relay Universal** to **Applications**. Keep **Uninstall Headphone Relay Universal** for later. Open the main app. With playback stopped, choose **Set Up**. Allow **Live AirPods** to read the BlackHole virtual input if asked. The monitor never opens a physical microphone.
 3. Approving Game Mode changes two Mac-wide preferences. Games can run in Game Mode while windowed or in the background. This can affect performance. **Off** stops the relay and its Game Mode requests. **Settings → Maintenance → Reset Setup** restores the saved preferences.
 4. Choose **Headphone Relay** inside one app, then start playback at low volume. Use stereo channels 1/2. Keep the buffer your project needs.
 
@@ -45,8 +45,16 @@ A supported 48 kHz system recording may temporarily move playback to a single di
 SHA-256 for the experimental ZIP
 
 ```text
-f725c1dab4c36aa22c0ccf76549e8119d4ef3adc82bd00a135bc7040f4f282f5
+53a8b741a02a8b331a4665e199240b7891b8fdda7fde6e95422ff9b1e62e00cc
 ```
+
+## Uninstall
+
+1. Stop playback and recording. Choose a different output in every audio app.
+2. Quit **Headphone Relay Universal** with Command-Q. Open **Uninstall Headphone Relay Universal** from this download.
+3. Confirm **Uninstall**. macOS may ask to restore the saved Game Mode preferences. The uninstaller removes the helpers and login items, checks the dedicated output and moves the matching app to the Trash. BlackHole, projects and backups stay in place.
+
+If you use a different build, open its own **Settings → Maintenance → Uninstall Headphone Relay** before moving that app to the Trash. If you enabled the optional banner filter, remove its Accessibility permission in System Settings.
 
 ## Build from source
 
