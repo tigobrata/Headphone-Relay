@@ -1,6 +1,8 @@
 # Security and support
 
-This source preview is intended for local builds. No downloadable app is authenticated by a Developer ID or notarized by Apple. Only build code you have reviewed and trust. Never disable Gatekeeper or grant Terminal, Python or an unrelated app Accessibility permission for Headphone Relay.
+The downloadable beta has an ad hoc signature. It has no Developer ID signature or Apple notarization. Gatekeeper can block the first launch. You can inspect the code, build from source or choose to decline. Keep Gatekeeper enabled. Never grant Terminal, Python or an unrelated app Accessibility permission for Headphone Relay.
+
+Download the app from this repository only. Compare the ZIP with the SHA-256 shown on the download page if you can. A matching checksum confirms the published bytes. It cannot verify the publisher or prove the software is safe. For an unidentified developer warning, follow [Apple’s opening guidance](https://support.apple.com/en-us/102445) only if you trust the source. Stop if macOS reports damage, tampering or malware.
 
 ## Report a problem
 
@@ -11,7 +13,7 @@ For a potential security problem, use **Security → Report a vulnerability** if
 ## Permissions and scope
 
 - The monitor needs access to a virtual audio input. BlackHole 2ch is shared. Any app with access to it could hear the signal. Reserve it for Live.
-- Setup adds per-user login jobs and a dedicated Core Audio output device. The relay can switch this device to one verified AirPods output during detected system recording. It stores a recovery receipt before switching.
+- Setup adds per-user login jobs for the audio services and menu bar control and a dedicated Core Audio output device. The relay can switch this device to one verified AirPods output during detected system recording. It stores a recovery receipt before switching.
 - Setup requests administrator approval for two Mac-wide Game Mode preferences. Install only on a Mac you manage and use one account for setup. Off stops requests. Reset Setup or uninstall to restore the saved preferences.
 - The separate banner filter can inspect notification UI through Accessibility. Keep it disabled unless you need it. Revoke its permission after removal.
 - A local signature and install receipts help detect accidental changes. They cannot establish publisher identity or protect an already compromised user account.

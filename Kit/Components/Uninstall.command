@@ -95,6 +95,7 @@ if here "$mark"; then
     done <"$mark"
     (( $#paused )) || err 'Unrecognized switch record. Nothing was removed.'
 fi
+/bin/zsh -f "$kit/MenuBar.zsh" check || err 'Check the menu bar login item before uninstalling.'
 base=1 resume=0
 if here "$receipt"; then
     if ! here "$agent" && ! here "$parked" && ! loaded; then
@@ -176,6 +177,7 @@ fi
 if here "$pause"; then /bin/unlink "$pause" 2>/dev/null || true; fi
 /bin/launchctl enable "$svc" 2>/dev/null || true
 if here "$dir"; then /bin/rmdir "$dir" 2>/dev/null || true; fi
+/bin/zsh -f "$kit/MenuBar.zsh" remove || err 'Check the menu bar login item before removing the panel.' 1
 trap - INT TERM HUP
 
 if (( base )); then print -r -- "Live AirPods has been removed. The removed app and login item were moved to $bk"

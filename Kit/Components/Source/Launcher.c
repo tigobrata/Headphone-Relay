@@ -1,5 +1,5 @@
-/* One foreground window. All operations use fixed paths inside the sealed bundle.
-   The monitor is a separate login service. Closing the window is always safe.
+/* The panel and menu bar share one action dispatcher and one verified state.
+   Closing the panel leaves the status item available after setup.
    Load AppKit as in the other C targets. All geometry is in points. */
 #include <unistd.h>
 #include <stdlib.h>
@@ -56,6 +56,8 @@ typedef struct {double x,y;} Point;
 static Obj window,app,target,gear,heading,detail,power,primary,scene,tracks[2],art[2];
 static char *env[8],base[PATH_MAX],scratch[PATH_MAX],resources[PATH_MAX];
 static int requested;
+static Obj statusItem,barButton,barMenu,icons[4];
+static bool background,quitting,reopen,wasVisible,switching;
 static int present(const char *relative){
     struct stat s;
     char f[PATH_MAX];
@@ -72,7 +74,7 @@ static enum Status state=LOOKING;
 static const struct { char *script,*arg;const char *action,*explanation; } commands[COUNT]={
  [CHECK]={"./Switch.command","check"},
  [ON]={"./Switch.command","on"},[OFF]={"./Switch.command","off"},
- [SETUP]={"./Install.command",NULL,"Set Up","Stop playback and install BlackHole 2ch first. Leave your Mac input and output on normal devices.\n\nHeadphone Relay starts at login. Allow microphone access for the BlackHole virtual input. During supported screen recordings, Live can switch directly to AirPods.\n\nApprove Game Mode once. This lets games run in Game Mode in the background or outside full screen for everyone on this Mac, even with Relay off. It can slow other apps. Reset Setup restores both settings."},
+ [SETUP]={"./Install.command",NULL,"Set Up","Stop playback and install BlackHole 2ch first. Leave your Mac input and output on normal devices.\n\nThe menu bar switch and audio services start at login. Allow microphone access for the BlackHole virtual input. During supported screen recordings, Live can switch directly to AirPods.\n\nApprove Game Mode once. This lets games run in Game Mode in the background or outside full screen for everyone on this Mac, even with Relay off. It can slow other apps. Reset Setup restores both settings."},
  [HANDOFF]={"./Handoff.command"},
  [FINISH]={"./Recording.command","restore","Restore","Stop Live playback and the recorder first. This returns Live to normal monitoring."},
  [RECOVER]={"./Recording.command","recover","Recover","Stop playback and recording. Select the original AirPods. If the relay device contains only those AirPods, restore BlackHole 2ch even if the recording receipt is missing. If the device is gone, preserve the receipt for recovery."},
@@ -194,7 +196,20 @@ static const char *route(void){
     if(!strcmp(text,"virtual input unavailable"))return "Check microphone access";
     return "Reconnecting audio";
 }
+static void drawBar(void){
+    if(!barButton)return;
+    bool changing=switching||(busy()&&job!=CHECK);
+    int index=changing?3:state==READY?1:state==STOPPED?0:2;
+    const char *names[]={"Headphone Relay is off. Click to turn on.","Headphone Relay is on. Click to turn off.",
+                         "Open Headphone Relay","Updating Headphone Relay…"};
+    SET(barButton,"setImage:",icons[index]);
+    SET(barButton,"setTitle:",str(icons[index]?"":index==1?"On":index==0?"Off":"HR"));
+    SET(barButton,"setAccessibilityLabel:",str(names[index]));
+    SET(barButton,"setToolTip:",str(names[index]));
+    BOOL(barButton,"setEnabled:",!changing);
+}
 static void paint(void){
+    drawBar();
     bool on=state==READY,toggle=on||state==STOPPED,wait=busy();
     const char *name=on?"On":state==STOPPED?"Off":state==DIRECT?"Restore audio":
         state==FRESH?"Headphone Relay":state==INCOMPLETE?"Finish setup":state==LOOKING?"Headphone Relay":"Check setup";
@@ -231,6 +246,7 @@ static bool start(int op){
        posix_spawn(&pid,args[0],&a,NULL,args,env);
     posix_spawn_file_actions_destroy(&a);close(fds[1]);
     if(failed||pid<=0){close(fds[0]);return false;}
+    if(op==ON||op==OFF)switching=true;
     pipeFD=fds[0];child=pid;used=0;answer[0]=0;job=op;paint();return true;
 }
 static void refresh(void){
@@ -239,6 +255,7 @@ static void refresh(void){
             !present(AGENT "stereo.plist")&&!present(RELAY "Live AirPods.app"))state=FRESH;
     else if(start(CHECK))return;
     else state=ERROR_STATE;
+    switching=false;
     paint();
 }
 static void collect(void){
@@ -259,9 +276,11 @@ static void pollTask(void){
     int op=job;job=NONE;
     while(used&&(answer[used-1]=='\n'||answer[used-1]=='\r'))answer[--used]=0;
     if(op==CHECK){
+        switching=false;
         state=rc==3?DIRECT:rc==4?INCOMPLETE:rc?ERROR_STATE:!strcmp(answer,"on")?READY:!strcmp(answer,"off")?STOPPED:ERROR_STATE;
         paint();return;
     }
+    if(op==REMOVE&&!rc){quitting=true;return;}
     if(op==SETUP&&rc==5){
         if(dialog("Set up BlackHole 2ch first","Headphone Relay needs the free 2-channel audio driver. If it’s already installed, choose a different Mac input and output. Then return here and click Set Up.","Open driver website"))dispatch(DRIVER);
     }else if(op==SETUP&&rc&&strstr(answer,"Canceled or unavailable.")){
@@ -269,7 +288,7 @@ static void pollTask(void){
     }else if(rc)dialog("Couldn’t finish the change",used?answer:"Check the setup guide and try again.",NULL);
     else if(op==REPORT||op==PERMISSION||op==RECOVER||op==HANDOFF||op==FILTER)
         dialog(op==REPORT?"Audio status":op==PERMISSION||op==FILTER?"Banner filter":"Headphone Relay",answer,NULL);
-    else if(op==SETUP)dialog("Choose the output in Ableton Live","Open Live → Settings → Audio and choose Live AirPods (0 In, 2 Out). Use 48 kHz, 512 samples and Main 1/2. For playback only, choose No Device for input.\n\nSelect your AirPods in Mac Sound. Game Mode starts automatically with playback. You can close this window.",NULL);
+    else if(op==SETUP)dialog("Choose the output in Ableton Live","Open Live → Settings → Audio and choose Live AirPods (0 In, 2 Out). Use 48 kHz, 512 samples and Main 1/2. For playback only, choose No Device for input.\n\nSelect your AirPods in Mac Sound. The relay requests Game Mode when you play. Click the headphones in the menu bar to turn the relay off or on.",NULL);
     refresh();
 }
 static void dispatch(int op){
@@ -303,6 +322,53 @@ static Obj button(Box box,int tag){
 static void imageButton(Obj b){
     BOOL(b,"setBordered:",0);NUM(b,"setImagePosition:",1);NUM(b,"setImageScaling:",3);
 }
+static void openPanel(Obj self,Obj cmd,Obj sender){reopen=true;}
+static signed char reopenPanel(Obj self,Obj cmd,Obj application,signed char visible){
+    reopen=true;return 0;
+}
+static void quitPanel(Obj self,Obj cmd,Obj sender){quitting=true;}
+static I terminatePanel(Obj self,Obj cmd,Obj application){
+    if(busy()){quitting=true;return 0;}
+    return 1;
+}
+static bool deferredClick;
+static void toggleBar(void){
+    if(busy()){
+        if(job==CHECK&&!switching&&state!=LOOKING)deferredClick=true;
+        return;
+    }
+    if(requested||quitting)return;
+    if(state==READY||state==STOPPED)requested=state==READY?OFF:ON;
+    else reopen=true;
+}
+static void hitBar(Obj self,Obj cmd,Obj sender){
+    Obj event=N(app,"currentEvent");
+    if(FN(I)(event,sel("type"))==4||(FN(I)(event,sel("modifierFlags"))&(1L<<18))){
+        FN(signed char,Obj,Point,Obj)(barMenu,sel("popUpMenuPositioningItem:atLocation:inView:"),NULL,(Point){0,-5},barButton);
+    }else toggleBar();
+}
+static void installBar(void){
+    Obj bar=N(cls("NSStatusBar"),"systemStatusBar");
+    statusItem=N(FN(Obj,double)(bar,sel("statusItemWithLength:"),-1.0),"retain");
+    barButton=N(statusItem,"button");
+    if(!barButton)return;
+    const char *symbols[]={"speaker.slash","headphones","headphones.badge.exclamationmark","ellipsis"};
+    for(int i=0;i<4;i++){
+        Obj icon=FN(Obj,Obj,Obj)(cls("NSImage"),sel("imageWithSystemSymbolName:accessibilityDescription:"),str(symbols[i]),str("Headphone Relay"));
+        icons[i]=N(icon,"retain");
+        BOOL(icon,"setTemplate:",1);
+    }
+    SET(barButton,"setTarget:",target);
+    SET(barButton,"setAction:",sel("hitBar:"));
+    FN(I,I)(barButton,sel("sendActionOn:"),(1L<<2)|(1L<<4));
+    barMenu=N(obj("NSMenu"),"init");
+    Obj item=menuItem(barMenu,"Open Headphone Relay…",0);
+    SET(item,"setTarget:",target);SET(item,"setAction:",sel("openPanel:"));
+    divide(barMenu);
+    item=menuItem(barMenu,"Quit Menu Bar",0);
+    SET(item,"setTarget:",target);SET(item,"setAction:",sel("quitPanel:"));
+    drawBar();
+}
 static void mainMenu(void){
     Obj menu=N(obj("NSMenu"),"init"),sub=group(menu,"Headphone Relay");
     Obj item=menuItem(sub,"Settings…",SETTINGS);
@@ -311,7 +377,7 @@ static void mainMenu(void){
     for(int i=0;i<2;i++){
         item=menuItem(sub,i?"Quit Headphone Relay":"Close Window",0);
         SET(item,"setKeyEquivalent:",str(i?"q":"w"));
-        SET(item,"setTarget:",window);SET(item,"setAction:",sel("performClose:"));
+        SET(item,"setTarget:",i?target:window);SET(item,"setAction:",sel(i?"quitPanel:":"performClose:"));
     }
     SET(app,"setMainMenu:",menu);
 }
@@ -320,14 +386,19 @@ static int panel(void){
     cls=dlsym(RTLD_DEFAULT,"objc_getClass");sel=dlsym(RTLD_DEFAULT,"sel_registerName");
     msg=dlsym(RTLD_DEFAULT,"objc_msgSend");if(!cls||!sel||!msg)return 3;
     Obj pool=N(obj("NSAutoreleasePool"),"init");app=N(cls("NSApplication"),"sharedApplication");
-    FN(signed char,I)(app,sel("setActivationPolicy:"),0);
+    FN(signed char,I)(app,sel("setActivationPolicy:"),background?1:0);
     Obj (*newClass)(Obj,const char*,size_t)=dlsym(RTLD_DEFAULT,"objc_allocateClassPair");
     void (*reg)(Obj)=dlsym(RTLD_DEFAULT,"objc_registerClassPair");
     signed char (*method)(Obj,Obj,void*,const char*)=dlsym(RTLD_DEFAULT,"class_addMethod");
     if(!newClass||!reg||!method)return 3;
     Obj handler=newClass(cls("NSObject"),"HRPanelAction",0);
     if(!handler||!method(handler,sel("choose:"),(void*)choose,"v@:@"))return 3;
-    reg(handler);target=N(handler,"new");
+    if(!method(handler,sel("hitBar:"),(void*)hitBar,"v@:@")||
+       !method(handler,sel("openPanel:"),(void*)openPanel,"v@:@")||
+       !method(handler,sel("quitPanel:"),(void*)quitPanel,"v@:@")||
+       !method(handler,sel("applicationShouldHandleReopen:hasVisibleWindows:"),(void*)reopenPanel,"c@:@c")||
+       !method(handler,sel("applicationShouldTerminate:"),(void*)terminatePanel,"q@:@"))return 3;
+    reg(handler);target=N(handler,"new");SET(app,"setDelegate:",target);
     art[0]=imageFile("Rest");art[1]=imageFile("Active");
     tracks[0]=imageFile("Off");tracks[1]=imageFile("On");
     if(!art[0]||!art[1]||!tracks[0]||!tracks[1])return 3;
@@ -358,26 +429,42 @@ static int panel(void){
     NUM(accessory,"setLayoutAttribute:",2);SET(accessory,"setView:",holder);
     SET(window,"addTitlebarAccessoryViewController:",accessory);
     mainMenu();N(app,"finishLaunching");N(window,"center");
-    paint();refresh();
-    SET(window,"makeKeyAndOrderFront:",NULL);BOOL(app,"activateIgnoringOtherApps:",1);
+    if(background&&!present(RELAY "installed-by-live-airpods"))return 0;
+    installBar();paint();refresh();
+    reopen=!background;
     Obj mode=str("kCFRunLoopDefaultMode");
     double next=0,verifyAt=0;
-    while(FN(signed char)(window,sel("isVisible"))||FN(signed char)(window,sel("isMiniaturized"))||busy()){
+    while(!quitting||busy()){
+        if(reopen&&!quitting){
+            reopen=false;
+            FN(signed char,I)(app,sel("setActivationPolicy:"),0);
+            SET(window,"makeKeyAndOrderFront:",NULL);
+            BOOL(app,"activateIgnoringOtherApps:",1);
+            if(!busy())refresh();
+        }
         Obj turn=N(obj("NSAutoreleasePool"),"init");
         Obj event=FN(Obj,unsigned long,Obj,Obj,signed char)(app,sel("nextEventMatchingMask:untilDate:inMode:dequeue:"),~0UL,
            FN(Obj,double)(cls("NSDate"),sel("dateWithTimeIntervalSinceNow:"),busy()?.04:.38),mode,1);
         if(event)SET(app,"sendEvent:",event);
         if(requested){int action=requested;requested=NONE;dispatch(action);}
         if(busy())pollTask();
+        if(deferredClick&&!busy()&&!quitting){deferredClick=false;toggleBar();}
+        bool visible=FN(signed char)(window,sel("isVisible"))||FN(signed char)(window,sel("isMiniaturized"));
+        if(!visible&&wasVisible){
+            if(!barButton||state==FRESH)quitting=true;
+            else FN(signed char,I)(app,sel("setActivationPolicy:"),1);
+        }
+        wasVisible=visible;
         double now=FN(double)(cls("NSDate"),sel("timeIntervalSinceReferenceDate"));
-        if(!busy()&&now>next&&FN(signed char)(window,sel("isVisible"))){
-            next=now+1;
+        if(!busy()&&!quitting&&now>next){
+            if(!visible&&!present(RELAY "installed-by-live-airpods")&&state!=FRESH)quitting=true;
+            next=now+(visible?1:3);
             if(state==READY){
                 if(!verifyAt)verifyAt=now+20;
-                if(now>=verifyAt||present(RELAY "recording-mode")||present(RELAY "Paused.plist")){
+                if((visible&&now>=verifyAt)||present(RELAY "recording-mode")||present(RELAY "Paused.plist")){
                     verifyAt=now+20;refresh();
                 }
-                else SET(detail,"setStringValue:",str(route()));
+                else if(visible)SET(detail,"setStringValue:",str(route()));
             }else if((state==DIRECT&&!present(RELAY "recording-mode"))||(state==STOPPED&&!present(RELAY "Paused.plist")))refresh();
         }
         N(app,"updateWindows");N(turn,"drain");
@@ -385,8 +472,9 @@ static int panel(void){
     N(pool,"drain");return 0;
 }
 int main(int argc,char **argv){
+    background=argc==2&&!strcmp(argv[1],"--menu-bar");
     bool check=argc==2&&!strcmp(argv[1],"--check");
-    if((argc!=1&&!check)||getuid()==0||getuid()!=geteuid())return 2;
+    if((argc!=1&&!check&&!background)||getuid()==0||getuid()!=geteuid())return 2;
     char exe[4096],home[4096],user[1024],tmp[4096],path[4096],lock[PATH_MAX];
     struct passwd *me=getpwuid(getuid());
     if(!me||!me->pw_dir||!me->pw_name||!proc_pidpath(getpid(),exe,sizeof exe))return 3;
@@ -404,7 +492,7 @@ int main(int argc,char **argv){
     if(!size||size>sizeof scratch||strlcat(tmp,scratch,sizeof tmp)>=sizeof tmp)return 5;
     env[0]=home;env[1]=user;env[2]=tmp;env[3]="PATH=/usr/bin:/bin:/usr/sbin:/sbin";env[4]="LANG=en_US.UTF-8";
     if(!verify(exe,env)||chdir(path)){
-        if(!check){
+        if(!check&&!background){
             char *err[]={"/usr/bin/osascript","-e","display alert \"Headphone Relay could not verify its files\" message \"Use a complete, original copy. Nothing was installed.\" as critical",NULL};
             execve(err[0],err,env);
         }

@@ -1,5 +1,13 @@
 Headphone Relay    /    Quick start
 
+INSTALL
+
+Open the Headphone Relay ZIP and drag Headphone Relay into Applications. Launch it there. No build tools or Terminal commands are required.
+
+This free beta has an ad hoc signature. Apple has not verified the developer or notarized the app. If macOS cannot verify the developer, proceed only if you trust this download. After trying to open it, follow Apple’s guidance in System Settings → Privacy & Security → Open Anyway. Do not ignore a damage or malware warning. Leave Gatekeeper enabled.
+
+https://support.apple.com/en-us/102445
+
 SET UP ONCE
 
 Use an Apple silicon Mac running macOS 15 or later. Ableton Live can run under Rosetta. Install BlackHole 2ch from Existential Audio and reserve it for Live. Keep your usual Mac input and output devices. Never add speakers to Live AirPods.
@@ -17,6 +25,8 @@ In Ableton Live → Settings → Audio, use these settings.
 Select your stereo AirPods in Mac Sound. Start at a low volume. You can close the window.
 
 ONE SWITCH
+
+Click the headphones icon in the Mac menu bar to turn Headphone Relay on or off without switching away from Live. Right-click it to open the full window or quit the menu bar control. Closing the window keeps the icon available. The switch returns at login after setup in Applications. Quitting the control leaves your audio choice in place. Reopen Headphone Relay in Applications to bring it back.
 
 On starts the monitor and Game Mode helper at login. When you play through stereo AirPods, the helper requests Game Mode automatically. The panel shows when macOS reports Game Mode. Actual Bluetooth delay varies. An active stream stays ready for short pauses while you edit in Live. The Game Mode request may stay active longer while Live remains in front.
 

@@ -5,7 +5,7 @@ from pathlib import Path
 src=Path(__file__).resolve().parent
 comp=src/'Kit/Components'
 gm=Path('Optional/Live AirPods Game Mode')
-version='0.3.2'
+version='0.3.3'
 def run(*a,**kw):
     subprocess.run(list(map(str,a)),check=True,**kw)
 def sha(f):return hashlib.sha256(f.read_bytes()).hexdigest()
@@ -73,7 +73,7 @@ def build(out,identity='-',test=True):
             universal(images,target)
         def bundle(kind,folder,file,univ=False):
             data=plistlib.loads((src/(kind+'.plist')).read_bytes())
-            if data['CFBundleShortVersionString']!=(version if kind in ('panel','monitor') else '0.3.0'):raise ValueError('version')
+            if data['CFBundleShortVersionString']!=(version if kind=='panel' else '0.3.2' if kind=='monitor' else '0.3.0'):raise ValueError('version')
             exe=folder/'Contents/MacOS'/data['CFBundleExecutable']
             exe.parent.mkdir(parents=True)
             (folder/'Contents/Info.plist').write_bytes(plistlib.dumps(data))
@@ -105,13 +105,13 @@ def build(out,identity='-',test=True):
         bundle('panel',app,comp/'Source/Launcher.c',True)
         sign(app)
         if test:
-            for check in ('lifecycle.py','addon.py','filter.py','quick.py'):
+            for check in ('lifecycle.py','addon.py','filter.py','quick.py','menubar.py'):
                 run(sys.executable,'-I','-B',src/'checks'/check,co)
             for template in sorted(kit.rglob('*.applescript')):
                 run('/usr/bin/osacompile','-o',work/(template.stem+'.scpt'),template)
         for leaf in ('LICENSE','PRIVACY.md','SECURITY.md','NOTICES.md'):
             if (src/leaf).is_file():shutil.copyfile(src/leaf,stage/leaf)
-        (stage/'Build.txt').write_text('Headphone Relay '+version+'\n'+('Local test build. No Apple notarization. Build from verified source before use.' if identity=='-' else 'Developer ID build. Check the Apple ticket before distribution.')+'\n')
+        (stage/'Build.txt').write_text('Headphone Relay '+version+'\n'+('Ad hoc signed beta. Apple has not verified the developer or notarized this app.' if identity=='-' else 'Developer ID build. Check the Apple ticket before distribution.')+'\n')
         stage.rename(out)
     print('Built',out)
 if __name__=='__main__':

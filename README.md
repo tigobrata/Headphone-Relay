@@ -1,33 +1,49 @@
 # Headphone Relay
 
-**Lower-latency Ableton Live playback on AirPods. One switch.**
+[**Download Headphone Relay for Mac · 0.3.3 beta (ZIP)**](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/f77920a388364202a50555acd7fe91e70b93e8f3/Headphone-Relay-0.3.3-macOS.zip)
 
-Press Play in Live with stereo AirPods selected on your Mac. Headphone Relay automatically asks macOS for Game Mode to reduce Bluetooth delay. Pause to edit, switch apps or move the AirPods to your phone. The relay follows the audio and keeps Live off the Mac speakers.
+Play Ableton Live through your AirPods with less Bluetooth delay. Headphone Relay asks macOS for Game Mode when Live plays through your AirPods. If they switch to your phone, Live waits silently. It won’t jump to the Mac speakers.
+
+**Click the headphones in the Mac menu bar to turn it off. Click the muted speaker to turn it back on.** Right-click for the window or to quit the menu bar control. Closing the window keeps the switch available.
 
 <img src="docs/monitoring.png" width="356" alt="Headphone Relay with one switch turned on, ready for playback">
 
-**0.3.2 · Source preview for Apple silicon.** Live can run natively or under Rosetta. The app needs macOS 15 or later. Hardware testing so far is on macOS 26.5. There’s no Apple-notarized download yet.
-
 ## Set up once
 
-1. [Build the app](#build) and install [BlackHole 2ch](https://existential.audio/blackhole/). Reserve BlackHole for Live. Keep your usual Mac input and output.
-2. Open **Headphone Relay → Set Up** with playback stopped. Approve Game Mode and allow **Live AirPods** to read the BlackHole virtual input if macOS asks for microphone access.
-3. In **Live → Settings → Audio**, select **Live AirPods (0 In, 2 Out)** as output. Use **48 kHz**, **512 samples** and **Main 1/2**. For playback only, choose **No Device** for input.
+You’ll need an Apple silicon Mac with macOS 15 or later, AirPods and Ableton Live. Live can run natively or under Rosetta. Hardware testing so far is on macOS 26.5. The download runs without developer tools.
 
-Select your AirPods in Mac Sound and press Play at a low volume. You can close the window. There’s no separate Game Mode or recording switch.
+1. Unzip the download and drag **Headphone Relay** into **Applications**. Install [BlackHole 2ch](https://existential.audio/blackhole/) separately and reserve it for Live. Keep your usual Mac input and output.
+2. With playback stopped, open **Headphone Relay** from Applications and choose **Set Up**. Approve the Mac-wide Game Mode changes described below. If macOS asks for microphone access, **Live AirPods** needs it to read the BlackHole virtual input.
+3. In **Live → Settings → Audio**, choose **Live AirPods (0 In, 2 Out)** as output. Set **48 kHz**, **512 samples** and **Main 1/2**. For playback only, choose **No Device** as input.
+4. Select your stereo AirPods in Mac Sound. Press Play at low volume. You can now close the window.
 
-## On or Off
+**First launch.** This free beta has an ad hoc signature and no Apple notarization. If macOS cannot verify the developer, review [Apple’s instructions](https://support.apple.com/en-us/102445). Only if you trust this copy, try opening it once, then use **System Settings → Privacy & Security → Open Anyway** if offered. Stop if macOS reports damage or malware. Leave Gatekeeper enabled.
 
-**On** starts at login. Game Mode is requested when Live audio reaches the selected stereo AirPods. Connecting headphones alone won’t start it. The stream can stay warm for 30 seconds while you edit in Live. A headset call takes priority.
+<details>
+<summary>Verify the ZIP</summary>
+
+SHA-256 of the 0.3.3 download
+
+```text
+d2a4b9e9e40e686dd3dd94d7b726018dca66fa618cb8080e86f237012ce66513
+```
+
+A matching digest confirms you have the same file. See [security notes](SECURITY.md) for what it can verify.
+
+</details>
+
+## One switch
+
+**On** starts monitoring at login. Game Mode is requested when Live audio reaches the selected stereo AirPods. Connecting headphones alone won’t start it. The stream can stay warm for 30 seconds while you edit in Live. A headset call takes priority.
 
 - **Switching devices** — Select the AirPods on your iPhone if they don’t switch automatically. The relay goes silent when they leave. Select them again in Mac Sound to return.
-- **Screen recording** — For a supported macOS system recording, the relay switches Live to one direct AirPods path to avoid recording the same sound twice. You can keep listening. It switches back afterward. For important takes, start recording before playback and check a short sample. [Recording limits](Kit/Guide.txt) apply.
+- **Screen recording** — During supported macOS system recordings the relay tries to keep a single path to the AirPods so the recording gets one copy while you keep listening. A transition can briefly interrupt or overlap audio. Start recording before playback and check a short take. See [recording limits](Kit/Guide.txt).
 
-**Off** stops monitoring and the login helpers, including Game Mode requests. Live stays silent on this output until you turn it on again. Closing the window keeps your choice.
+**Off** stops monitoring and the relay’s Game Mode requests. Live stays silent on this output until you turn it on again. The menu bar button stays available across logins. **Quit Menu Bar** hides the control and leaves your audio choice in place. Reopen Headphone Relay from Applications to bring it back.
 
 **What setup changes** — Administrator approval relaxes two Mac-wide Game Mode requirements. Other games can use Game Mode in the background or outside full screen, which can slow other apps. This persists through Off. **Settings → Maintenance → Reset Setup** restores the saved settings. **Uninstall Headphone Relay** also removes the device after you select another Live output.
 
-## Build
+## Build from source (optional)
 
 Use an Apple silicon Mac with Apple Command Line Tools and Python 3.11 or later. Read the [security notes](SECURITY.md). In a standard account, run this from the repository root with a new destination folder.
 

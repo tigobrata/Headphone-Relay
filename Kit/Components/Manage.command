@@ -73,6 +73,6 @@ case $urc in
 (2) print -ru2 -- 'Game Mode helper files were found, but its Undo.command is missing from this kit. Extract the full kit, then run Off again.' ;;
 (*) if (( needundo )); then print 'Game Mode helper: undone. Its original preferences were restored.'; fi ;;
 esac
-if (( ! rc && ! urc )); then exit 0; fi
+if (( ! rc && ! urc )); then /bin/zsh -f "$kit/MenuBar.zsh" remove; exit 0; fi
 if (( rc == 2 && ! needundo )); then exit 2; fi
 exit 1

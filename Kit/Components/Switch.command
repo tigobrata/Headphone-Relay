@@ -222,6 +222,7 @@ if isdisabled "$observer" && ! (( ${paused[(Ie)$observer]} )); then
     err 'The Game Mode login helper was disabled outside Headphone Relay. Allow it in Login Items, then finish setup.'
 fi
 if [[ $mode == setup ]]; then
+    /bin/zsh -f "$kit/MenuBar.zsh" check >&2 || err "Check the menu bar login item before setup."
     rc=0
     /bin/zsh -f "$kit/Stage.zsh" --park >&2 || rc=$?
     if (( rc == 5 )); then exit 5; fi
@@ -265,5 +266,8 @@ writemark || abort_start 'Could not finish saving the switch state.'
 current
 [[ $now == on ]] || abort_start 'Could not verify the audio monitor and Game Mode together.'
 trap - INT TERM HUP
+if [[ $mode == setup ]]; then
+    /bin/zsh -f "$kit/MenuBar.zsh" install >&2 || err 'Audio is on. The menu bar item could not be saved for login. Open Headphone Relay from Applications to use the switch.' 1
+fi
 print on
 exit 0
