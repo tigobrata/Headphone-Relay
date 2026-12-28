@@ -32,7 +32,17 @@ To estimate a different battery size, multiply 0.34 W by the extra hours. Divide
 
 For repeated play, pause and edit cycles, keeping it on can help. We saw six gaps longer than 16 ms between audio callbacks across three 10-second periods as Game Mode started. Across three equally long periods with it already running, we saw none. We used silence, so we can’t tell how many of those gaps a listener would hear.
 
-Stable 0.3.6 requests Game Mode automatically during Live playback. The [0.3.7 preview](https://github.com/tigobrata/Headphone-Relay/tree/experimental-lower-latency#keep-game-mode-on-through-pauses) also offers **Force Game Mode** for long pauses. Keeping the request on doesn’t hold a silent audio stream open. AirPods may still need time to wake up.
+Stable 0.3.6 requests Game Mode automatically during Live playback. In the [unified preview](https://github.com/tigobrata/Headphone-Relay/tree/experimental-unified#settings), **Universal** can keep the request active through silence. The AirPods may still need time to wake up.
+
+## Which setting should I use?
+
+For everyday Ableton sessions, [0.3.6 is the stable download](README.md). The [0.5.0 preview](https://github.com/tigobrata/Headphone-Relay/tree/experimental-unified) gives you two independent choices in Settings.
+
+- **Ableton Live → Standard** uses the regular relay path and follows playback by default.
+- **Ableton Live → Lower Latency** tries a shorter path during a quiet edit. Its checkmark saves your choice. Look for **Lower latency active** to confirm the switch.
+- **Universal** keeps Game Mode requested for eligible stereo AirPods, including outside Live. You can combine it with either Live route. It replaces the temporary Force Game Mode switch from 0.3.7.
+
+In the older 0.4.0 experiment, Universal meant choosing a virtual output inside another app. In 0.5.0, other apps use their usual Mac output. You still need BlackHole 2ch for setup. Only the dedicated Live output has silent handoff and recording protection.
 
 ## Does 30 ms mean I hear a note 30 ms after pressing a key?
 
@@ -50,7 +60,9 @@ Live stays on **Live AirPods** and the relay waits silently. Select the AirPods 
 
 ## Can I hide the Game Mode banner?
 
-The optional filter needs Accessibility access to dismiss matching Game Mode banners. It can miss a banner or leave it visible briefly. The [0.3.7 preview](https://github.com/tigobrata/Headphone-Relay/tree/experimental-lower-latency#quiet-game-mode-banners) covers games and other apps while Relay is on. Audio works without this permission.
+In the [0.5.0 preview](https://github.com/tigobrata/Headphone-Relay/tree/experimental-unified#hide-game-mode-banners), choose **Settings → Hide Game Mode banners**. Allow Accessibility access only for **Live Banner Filter**. If the helper is older or stopped, use **Set Up Banner Filter**. Reopen Settings to check that it’s running.
+
+The helper tries to dismiss Game Mode banners across all apps, including games, while Relay is on. A banner may flash or be missed. [Two tests](https://github.com/tigobrata/Headphone-Relay/blob/experimental-unified/RELEASE.md#measurements) logged removals 52 ms and 40 ms after storage. Those times don’t tell us how long a banner was visible. **Off** stops filtering. Audio works without Accessibility access.
 
 ## Why does macOS ask for microphone access?
 

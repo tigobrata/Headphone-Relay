@@ -14,12 +14,21 @@ Choose **Live AirPods** once in Ableton Live. When your AirPods switch to your i
 
 ## Experimental builds
 
+[**Try 0.5.0 for Mac · Unified preview with uninstaller**](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/experimental-unified/Headphone-Relay-0.5.0-experimental-with-Uninstaller-macOS.zip) · [Setup and source](https://github.com/tigobrata/Headphone-Relay/tree/experimental-unified) · [Which setting should I use?](FAQ.md#which-setting-should-i-use)
+
+One app lets you choose **Standard** or **Lower Latency** in Live and turn on **Universal** for other apps. Keep your AirPods selected in Mac Sound. The updated optional banner filter can dismiss Game Mode alerts across apps. This preview uses the same audio components as 0.3.7 build 37.17.
+
+Use only one version at a time. All versions share BlackHole and the same Mac-wide Game Mode settings. Keep the matching uninstaller. Test previews on a separate Mac when possible.
+
+<details>
+<summary>Earlier experiments · 0.3.7 and 0.4.0</summary>
+
 | Experiment | What it tests | Where to find it |
 | --- | --- | --- |
 | **0.3.7 · Lower latency** | Skipping the relay queue in Ableton Live while keeping the 512-sample buffer. End-to-end improvement is unverified. | [Experimental ZIP](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/experimental-lower-latency/Headphone-Relay-0.3.7-experimental-with-Uninstaller-macOS.zip) · [Test instructions](https://github.com/tigobrata/Headphone-Relay/tree/experimental-lower-latency) |
 | **0.4.0 · Universal** | Using the relay in apps with an output selector. Logic Pro and FL Studio still need real playback tests. | [Experimental ZIP](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/experimental-universal/Headphone-Relay-Universal-0.4.0-experimental-with-Uninstaller-macOS.zip) · [Setup and source](https://github.com/tigobrata/Headphone-Relay/tree/experimental-universal) |
 
-Both experiments are separate from stable and from each other. A higher version number alone does not mean you should upgrade. Test one build at a time on a separate Mac. All three use BlackHole and the same Mac-wide Game Mode settings.
+</details>
 
 ## Everyday use
 
