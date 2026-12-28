@@ -4,7 +4,15 @@
 
 Play Ableton Live through your AirPods with less Bluetooth delay. Headphone Relay asks macOS for Game Mode when Live plays through your AirPods.
 
-**Use 0.3.6 for everyday Ableton sessions.** The ZIP includes the app and its matching uninstaller. The main download stays on the stable version until a new one is explicitly promoted.
+**For everyday Ableton sessions, use 0.3.6 (build 36.1).** The ZIP includes the app and its matching uninstaller.
+
+## Everyday use
+
+In the Mac menu bar, click the **headphones** when Relay is on or the **muted speaker** when it’s off. Opening the control leaves playback alone. Use the switch on the right to turn Relay off or back on.
+
+<img src="docs/menu-bar-switch.png" width="288" alt="The headphones icon opens the On switch. The muted speaker icon opens the Off switch.">
+
+If the icon is hidden, right-click Headphone Relay in the Dock for the same On/Off choice.
 
 ## Switch to your iPhone without reopening Live’s audio settings
 
@@ -16,7 +24,11 @@ Choose **Live AirPods** once in Ableton Live. When your AirPods switch to your i
 
 [**Try 0.5.0 for Mac · Unified preview with uninstaller**](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/experimental-unified/Headphone-Relay-0.5.0-experimental-with-Uninstaller-macOS.zip) · [Setup and source](https://github.com/tigobrata/Headphone-Relay/tree/experimental-unified) · [Which setting should I use?](FAQ.md#which-setting-should-i-use)
 
-**New in build 50.2** — Choose AirPods in Mac Sound and turn Relay on. **Automatic** requests Game Mode across apps, even during pauses. You can try it without Ableton, BlackHole or microphone access.
+**0.5.0 preview only · build 50.2** — Choose AirPods in Mac Sound and turn Relay on. **Automatic** requests Game Mode across apps, even during pauses. You can try it without Ableton, BlackHole or microphone access.
+
+Open the gear menu and choose [**Operating Mode**](https://github.com/tigobrata/Headphone-Relay/tree/experimental-unified#settings) to change how Relay works.
+
+<img src="docs/operating-mode-50.2.png" width="398" alt="Preview settings before Ableton setup. Operating Mode shows Automatic checked, Ableton Only and Universal Only. Set Up Ableton and Hide Game Mode banners appear in the gear menu.">
 
 For silent handoff and supported screen recordings in Live, choose [**Set Up Ableton**](https://github.com/tigobrata/Headphone-Relay/tree/experimental-unified#optional-ableton-setup). Only this integration needs BlackHole 2ch. Automatic tries a shorter Live route when safe. The optional banner filter can dismiss Game Mode alerts across apps.
 
@@ -31,14 +43,6 @@ Use one version at a time. They share Mac-wide settings. Keep the uninstaller th
 | **0.4.0 · Universal** | Using the relay in apps with an output selector. Logic Pro and FL Studio still need real playback tests. | [Experimental ZIP](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/experimental-universal/Headphone-Relay-Universal-0.4.0-experimental-with-Uninstaller-macOS.zip) · [Setup and source](https://github.com/tigobrata/Headphone-Relay/tree/experimental-universal) |
 
 </details>
-
-## Everyday use
-
-**0.3.6 · Stable · build 36.1.** Click the version below the switch or choose **About** in the app menu or Settings to see the exact build.
-
-**Click the menu bar icon to see Headphone Relay and its On/Off switch.** Opening the control leaves playback alone. Use the switch to change the sound. If the menu bar is full, right-click Headphone Relay in the Dock for the same choice. Click the Dock icon to open the full window.
-
-<img src="docs/monitoring.png" width="356" alt="Headphone Relay with one switch turned on, ready for playback">
 
 ## How much faster was 0.3.6?
 
@@ -84,6 +88,10 @@ A matching digest confirms you have the same file. See [security notes](SECURITY
 </details>
 
 ## One switch
+
+Click Headphone Relay in the Dock to see the full window. Click the version below the switch or choose **About** to check your build.
+
+<img src="docs/monitoring.png" width="268" alt="The stable 0.3.6 app window with Relay on, the switch below Ready for playback and the version at the bottom.">
 
 **On** starts monitoring at login. Game Mode is requested when Live audio reaches the selected stereo AirPods. Connecting headphones alone won’t start it. The stream can stay warm for 30 seconds while you edit in Live. A headset call takes priority.
 
