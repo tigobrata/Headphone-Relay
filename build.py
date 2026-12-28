@@ -111,7 +111,7 @@ def build(out,identity='-',test=True):
                 run('/usr/bin/osacompile','-o',work/(template.stem+'.scpt'),template)
         for leaf in ('LICENSE','PRIVACY.md','SECURITY.md','NOTICES.md'):
             if (src/leaf).is_file():shutil.copyfile(src/leaf,stage/leaf)
-        (stage/'Build.txt').write_text('Headphone Relay '+version+'\n'+('Ad hoc signed beta. Apple has not verified the developer or notarized this app.' if identity=='-' else 'Developer ID build. Check the Apple ticket before distribution.')+'\n')
+        (stage/'Build.txt').write_text('Headphone Relay '+version+'\n'+('Ad hoc signed build. Apple has not verified the developer or notarized this app.' if identity=='-' else 'Developer ID build. Check the Apple ticket before distribution.')+'\n')
         stage.rename(out)
     print('Built',out)
 if __name__=='__main__':

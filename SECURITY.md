@@ -1,4 +1,4 @@
-# Security and support · Headphone Relay 0.3.6 stable for Ableton Live
+# Security and support · Headphone Relay 0.3.6 stable for Ableton Live · build 36.1
 
 These notes cover the stable Ableton version. The [Universal preview](https://github.com/tigobrata/Headphone-Relay/tree/experimental-universal) has separate [security notes](https://github.com/tigobrata/Headphone-Relay/blob/experimental-universal/SECURITY.md). [Check the included versions](RELEASE.md#versions-in-this-download).
 
@@ -12,7 +12,7 @@ Use **Uninstall Headphone Relay** from this ZIP. It is ad hoc signed, verifies t
 
 ## Report a problem
 
-For ordinary setup or playback problems, use a GitHub issue. Include only the app version, macOS version, Live version, buffer size, sample rate and short steps to reproduce.
+For ordinary setup or playback problems, use a GitHub issue. Include only the app version and build from About, macOS version, Live version, buffer size, sample rate and short steps to reproduce.
 
 For a potential security problem, use **Security → Report a vulnerability** if the repository offers it. Otherwise open an issue titled **Private contact requested** without including details and wait for a private channel. Never publish exploit details, audio, project files, personal paths, device identifiers, passwords, signing material or complete logs. There is no guaranteed response time.
 

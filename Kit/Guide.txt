@@ -1,10 +1,12 @@
 Headphone Relay    /    Quick start
 
+Your version and release channel appear below the switch. Click that line or choose About from the app menu or Settings to see the build number.
+
 INSTALL
 
 Open the Headphone Relay ZIP and drag Headphone Relay into Applications. Launch it there. No build tools or Terminal commands are required.
 
-This free beta has an ad hoc signature. Apple has not verified the developer or notarized the app. If macOS cannot verify the developer, proceed only if you trust this download. After trying to open it, follow Apple’s guidance in System Settings → Privacy & Security → Open Anyway. Do not ignore a damage or malware warning. Leave Gatekeeper enabled.
+This stable build has an ad hoc signature. Apple has not verified the developer or notarized the app. If macOS cannot verify the developer, proceed only if you trust this download. After trying to open it, follow Apple’s guidance in System Settings → Privacy & Security → Open Anyway. Do not ignore a damage or malware warning. Leave Gatekeeper enabled.
 
 https://support.apple.com/en-us/102445
 

@@ -17,6 +17,8 @@ Both experiments are separate from stable and from each other. A higher version 
 
 ## Everyday use
 
+**0.3.6 · Stable · build 36.1.** Click the version below the switch or choose **About** in the app menu or Settings to see the exact build.
+
 **Click the menu bar icon to see Headphone Relay and its On/Off switch.** Opening the control leaves playback alone. Use the switch to change the sound. If the menu bar is full, right-click Headphone Relay in the Dock for the same choice. Click the Dock icon to open the full window.
 
 <img src="docs/monitoring.png" width="356" alt="Headphone Relay with one switch turned on, ready for playback">
@@ -51,7 +53,7 @@ You’ll need an Apple silicon Mac with macOS 15 or later, AirPods and Ableton L
 SHA-256 of the 0.3.6 download
 
 ```text
-d14a0f3be93f31d671e01ed8f2d745be70e602cb540fe4091787672027dcb9bb
+d319bded09e633f7afc9ea8c08b3b5072dd506baa44c41aac9c412e1edc036db
 ```
 
 A matching digest confirms you have the same file. See [security notes](SECURITY.md) for what it can verify.

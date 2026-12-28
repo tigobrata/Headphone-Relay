@@ -18,11 +18,13 @@ The uninstaller checks the installed edition against the files from the same dow
 
 ## Versions in this download
 
-Use **0.3.6** for support requests. The app and its helpers have separate version numbers. The table lists the four bundles inside the listening app. The ZIP also includes **Uninstall Headphone Relay 0.3.6** as a separate application. The original listening app is byte-for-byte unchanged.
+**0.3.6 · Stable · build 36.1.** Click the version below the switch or choose About from the application menu or Settings. The visible version, channel and build come from the installed app’s metadata. The About update leaves the audio binaries unchanged and includes a rebuilt uninstaller for this exact copy.
+
+Use **0.3.6** for support requests. The app and its helpers have separate version numbers. The table lists the four bundles inside the listening app. The ZIP also includes **Uninstall Headphone Relay 0.3.6** as a separate application.
 
 | Component | Source file | Version | Build |
 | --- | --- | --- | --- |
-| App and menu bar | `panel.plist` | 0.3.6 | 36 |
+| App and menu bar | `panel.plist` | 0.3.6 | 36.1 |
 | Audio monitor | `monitor.plist` | 0.3.2 | 32 |
 | Optional banner filter | `banner.plist` | 0.3.0 | 30 |
 | Game Mode session | `session.plist` | 0.3.0 | 30 |

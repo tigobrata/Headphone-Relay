@@ -19,7 +19,7 @@ body:
   - type: input
     id: versions
     attributes:
-      label: Headphone Relay version, macOS version and source app
+      label: Headphone Relay version and build from About, macOS version and source app
       description: Include the version of the app playing audio.
     validations:
       required: true
