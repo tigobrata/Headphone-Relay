@@ -69,8 +69,14 @@ if channel == "experimental-lower-latency":
     with zipfile.ZipFile(package) as archive:
         guard = archive.getinfo("Headphone Relay.app/Contents/Helpers/RouteGuard")
         check(guard.external_attr >> 16 & 0o111, "Guard missing or not executable")
-    check("Test Lower Latency" in readme and "End Latency Test" in readme,
-          "Document both entry and exit")
+    check("✓ Lower latency" in readme and "Standard audio" in readme and "**Off**" in readme,
+          "Document the automatic route, fallback and exit")
+    ui = read("Kit/Components/Source/Launcher.c")
+    check("automatic_due()" in ui and "lowerRow(menu)" in ui and "latency_ready()" in ui,
+          "Automatic activation and verified status must be available")
+    for title in ("Test Lower Latency", "End Latency Test", "Latency test ended"):
+        check(all(title not in text for text in (ui, readme, read("Kit/Guide.txt"))),
+              "Remove stale instructions and controls")
 print(f"Verified release channel {channel}")
 label = "Stable" if channel == "main" else "Experimental"
 check(panel.get("HRReleaseChannel") == label, "Incorrect channel on the main window")

@@ -1,6 +1,8 @@
 /* Time-bounded Game Mode leases. The control process owns the audio route
  * until its parent closes the pipe. No physical input or output IOProc. */
 #include "direct_route.h"
+#include "automatic.h"
+#include "front.h"
 #include <sys/time.h>
 #include <sys/wait.h>
 #include <spawn.h>
@@ -92,75 +94,93 @@ static bool paused(void){
     return snprintf(path,sizeof path,"%slive-airpods-monitor.pause",tmpRoot)>=sizeof path||
         !lstat(path,&st)||errno!=ENOENT;
 }
-static int stable_idle(void){
-    int f=open_temp("live-airpods-monitor.state",O_RDONLY);
-    if(f<0)return 0;
-    char data[1024]={0};
-    ssize_t n=read(f,data,sizeof(data)-1);
-    close(f);
-    unsigned source=0;
-    int pid=0,parsed=0;
-    if(n<=0||sscanf(data,"%d idle, AirPods released\nsource=%u output=0 keep=0 inputBlocks=%n",&pid,&source,&parsed)!=2||
-        !parsed||pid<2||source!=source_device()||!strstr(data," capture=0")||kill(pid,0))return 0;
+static bool installed_process(int pid,const char *suffix){
     char exe[PATH_MAX],want[PATH_MAX];
     struct passwd *me=getpwuid(getuid());
-    if(!me||!me->pw_dir||proc_pidpath(pid,exe,sizeof exe)<=0||
-       snprintf(want,sizeof want,"%s/Library/Application Support/Live AirPods/Live AirPods.app/Contents/MacOS/LiveAirPods",me->pw_dir)>=sizeof want||
-       strcmp(want,exe))return 0;
-    return pid;
+    if(pid<2||kill(pid,0)||!me||!me->pw_dir||proc_pidpath(pid,exe,sizeof exe)<=0||
+       snprintf(want,sizeof want,"%s/Library/Application Support/%s",me->pw_dir,suffix)>=sizeof want)return false;
+    return !strcmp(want,exe);
+}
+static bool report_at(const char *file,char *data,size_t size,double *age){
+    char path[PATH_MAX];
+    return snprintf(path,sizeof path,"%s%s",tmpRoot,file)<sizeof path&&auto_read(path,data,size,age);
+}
+static bool quiet_output(OutputReport *r){
+    char data[1024];double age;
+    /* A warm edge follows 2.3 seconds of silence while Live is in front.
+       Require a recent transition and a nontrivial run. The monitor sends
+       fresh reports every 5 s; never use a previous connection to arm. */
+    return report_at("live-airpods-monitor.state",data,sizeof data,&age)&&
+        auto_parse(data,r)&&r->warm&&r->blocks>=430&&
+        installed_process(r->pid,"Live AirPods/Live AirPods.app/Contents/MacOS/LiveAirPods");
+}
+static int game_owner(void){
+    char data[512];double age;
+    int pid=0,at=0;long long stamp=0;
+    if(!report_at("live-audio-gm.state",data,sizeof data,&age)||
+       sscanf(data,"%9d %15lld %n",&pid,&stamp,&at)!=2||!at||
+       strcmp(data+at,"Playing. Game Mode signal on. Verify Bluetooth timing separately.\n")||
+       !installed_process(pid,"Live AirPods Game Mode/Watcher"))return 0;
+    time_t now=time(NULL);
+    if(stamp>now||now-stamp>7)return 0;
+    /* The watcher only emits this message while holding its own lease.
+       An OS-wide Game Mode signal or another game's session is insufficient. */
+    return mode()==1?pid:0;
+}
+static bool still_quiet(OutputReport first,int watcher,DirectRoute *r){
+    OutputReport last;
+    if(!r->livePid||front_pid()!=(int)r->livePid||paused()||!watcher||watcher!=game_owner())return false;
+    return quiet_output(&last)&&continuing_silence(first,last)&&r->ap==destination();
 }
 static bool requested_stop(int timeout){
     struct pollfd poller={.fd=0,.events=POLLIN};
     int r=poll(&poller,1,timeout);
     return stopping||r>0||(r<0&&errno!=EINTR);
 }
-static const char *before(int *id){
-    if(!destination())return "Select your stereo AirPods in Mac Sound.";
-    if(paused())return "Resume on Mac before starting the test.";
-    *id=stable_idle();
-    if(!*id)return "Stop Live and wait for the relay to release the AirPods.";
-    if(mode()!=0)return "Wait for Game Mode to switch off, then try again.";
-    return NULL;
-}
 static int run_guard(bool check){
-    int monitor=0;
-    const char *issue=before(&monitor);
-    if(issue){printf("ERROR %s\n",issue);return 3;}
+    OutputReport first={0};
+    int watcher=game_owner();
+    if(!watcher||!quiet_output(&first)||paused()){
+        puts(check?"STANDARD":"CANCELLED");return check?3:0;
+    }
+    int monitor=first.pid;
     int lock=lifecycle(check);
-    if(lock<0){puts("ERROR Wait for other relay changes to finish.");return 3;}
+    if(lock<0){puts(check?"STANDARD":"CANCELLED");return check?3:0;}
     DirectRoute r={0};
-    issue=direct_prepare(&r);
+    const char *issue=direct_prepare_for(&r,(U)monitor);
     bool active=false,attempted=false;
+    if(!issue&&!still_quiet(first,watcher,&r))issue=DIRECT_CHANGED;
     if(!issue&&!check){
+        /* Keep the existing Game Mode session while we take over its lease.
+           Do not request it from a cold start or from another game's signal. */
         for(int i=0;i<5;i++){
-            if(requested_stop(80)){issue="Test cancelled.";break;}
-            if(monitor!=stable_idle()||paused()||mode()!=0){issue="Playback or Game Mode changed. Stop Live and retry.";break;}
+            if(requested_stop(80)||!still_quiet(first,watcher,&r)){issue=DIRECT_CHANGED;break;}
         }
         if(!issue){
             puts("CONNECTING");
+            if(!acquire_lease()||!owned_lease()||requested_stop(0)||
+               !still_quiet(first,watcher,&r))issue=DIRECT_CHANGED;
+        }
+        if(!issue){
             attempted=true;
             issue=direct_attach(&r);
         }
         Q begin=nanos(),beat=begin,absent=0;
-        bool asked=false,capture=false;
+        bool capture=false;
         while(!issue&&!requested_stop(70)){
-            if(kill(monitor,0)||paused()){issue="The relay stopped or yielded the AirPods.";break;}
+            if(kill(monitor,0)||paused()){issue=DIRECT_LOST;break;}
             issue=direct_poll(&r);
             if(issue)break;
             Q now=nanos();
-            if(!direct_ready(&r)){
-                if(!active&&now-begin>5500000000ULL)issue="Live did not connect to the AirPods. Try again with playback stopped.";
-                continue;
-            }
-            if(!asked){
-                if(mode()!=0||!acquire_lease()){issue="Could not start a dedicated Game Mode session.";break;}
-                asked=true;beat=nanos();begin=beat;puts("WARMING");
-                continue;
-            }
             if(!owned_lease()||(now-beat>=700000000ULL&&futimes(leaseFd,NULL))){
-                issue="Game Mode ended.";break;
+                issue=DIRECT_INTERRUPTED;break;
             }
             if(now-beat>=700000000ULL)beat=now;
+            if(!direct_ready(&r)){
+                if(active){active=false;puts("WARMING");}
+                if(now-begin>5500000000ULL&&!r.settled)issue=DIRECT_UNSETTLED;
+                continue;
+            }
             if(mode()==1){
                 absent=0;
                 if(!active||capture!=r.capturing){
@@ -168,9 +188,8 @@ static int run_guard(bool check){
                 }
             }else{
                 if(!absent)absent=now;
-                if((active&&now-absent>800000000ULL)||(!active&&now-begin>6500000000ULL)){
-                    issue="Game Mode did not stay on. Check setup in Headphone Relay.";break;
-                }
+                if(active){active=false;puts("WARMING");}
+                if(now-absent>800000000ULL)issue=DIRECT_INTERRUPTED;
             }
         }
         if(attempted)puts("RETURNING");
@@ -179,12 +198,8 @@ static int run_guard(bool check){
     bool closed=direct_close(&r);
     close(lock);
     if(!closed){puts("RECOVER");return 6;}
-    /* A phone, a call or a competing player is a normal end to the
-       experiment. Never pull focus from that app with an error alert. */
-    if(active&&(issue==DIRECT_LOST||issue==DIRECT_CAPTURE||issue==DIRECT_OTHER||
-        issue==DIRECT_LIVE_GONE||issue==DIRECT_LIVE_OUTPUT))issue=NULL;
-    if(issue){printf("ERROR %s\n",issue);return 3;}
-    if(check){puts("AVAILABLE");return 0;}
+    if(check){puts(issue?"STANDARD":"AVAILABLE");return issue?3:0;}
+    /* Every safe refusal returns to regular playback. No operator action. */
     puts(attempted?"RESTORED":"CANCELLED");
     return 0;
 }
@@ -199,6 +214,6 @@ int main(int argc,char **argv){
         char arm=0;
         if(fstat(0,&st)||!S_ISFIFO(st.st_mode)||read(0,&arm,1)!=1||arm!='D')return 2;
     }
-    if(!basepaths()||!load_audio()||!libraries()){puts("ERROR This test is unavailable on this Mac.");return 2;}
+    if(!basepaths()||!load_audio()||!libraries()){puts("ERROR Standard audio");return 2;}
     return run_guard(check);
 }

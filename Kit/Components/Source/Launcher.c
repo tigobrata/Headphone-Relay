@@ -60,11 +60,7 @@ static int requested;
 static Obj statusItem,barButton,barMenu,icons[4];
 static Obj popover,miniTitle,miniState,miniPower,miniOpen;
 static bool background,quitting,reopen,wasVisible,switching;
-static int after_test;
-static const char *trial_label(void){
-    if(!latency_running())return "Test Lower Latency";
-    return latency_ready()?"End Latency Test":"Cancel Latency Test";
-}
+static int after_lower;
 static int present(const char *relative){
     struct stat s;
     char f[PATH_MAX];
@@ -75,9 +71,19 @@ static int present(const char *relative){
 #define AGENT "Library/LaunchAgents/local.live-airpods-"
 #define GM "./Optional/Live AirPods Game Mode/"
 enum Action { NONE,CHECK,ON,OFF,SETUP,HANDOFF,FINISH,RECOVER,MIC,NOMIC,
-              FILTER,NOFILTER,PERMISSION,REPORT,RESET,REMOVE,HELP,DRIVER,SETTINGS,TEST_LOWER,END_LOWER,COUNT };
+              FILTER,NOFILTER,PERMISSION,REPORT,RESET,REMOVE,HELP,DRIVER,SETTINGS,COUNT };
 enum Status { LOOKING,FRESH,INCOMPLETE,READY,STOPPED,DIRECT,ERROR_STATE };
 static enum Status state=LOOKING;
+#include "automatic_ui.h" /* supplies automatic_due() and automatic_reset() */
+static bool lower_watch;
+static void lower_reset(void){lower_watch=false;automatic_reset();}
+/* Read-only menu text. Never consults the policy. */
+static const char *lower_label(void){
+    if(latency_ready())return "Lower latency";
+    if(latency_restoring())return "Restoring standard audio…";
+    if(latency_running()&&*latency_last)return "Lower latency · Connecting…";
+    return "Standard audio";
+}
 static const struct { char *script,*arg;const char *action,*explanation; } commands[COUNT]={
  [CHECK]={"./Switch.command","check"},
  [ON]={"./Switch.command","on"},[OFF]={"./Switch.command","off"},
@@ -123,6 +129,13 @@ static Obj group(Obj parent,const char *name){
     return sub;
 }
 static void divide(Obj menu){SET(menu,"addItem:",N(cls("NSMenuItem"),"separatorItem"));}
+/* Disabled status row with no action. The checkmark appears only while active. */
+static Obj lowerRow(Obj menu){
+    Obj item=menuItem(menu,lower_label(),0);
+    BOOL(item,"setEnabled:",0);
+    NUM(item,"setState:",latency_ready());
+    return item;
+}
 /* Read installation identity from the signed app bundle, even with no
    audio setup. Opening About never dispatches a monitor command. */
 static Obj infoValue(const char *key){
@@ -176,7 +189,7 @@ static Obj versionButton(Obj host){
 static void settings(void){
     Obj menu=N(O(obj("NSMenu"),"initWithTitle:",str("Settings")),"autorelease");
     if(state==READY){
-        menuItem(menu,trial_label(),latency_running()?END_LOWER:TEST_LOWER);
+        lowerRow(menu);
         divide(menu);
     }
     if(latency_running()){
@@ -230,13 +243,13 @@ static const char *playback_status(void){
     if(sscanf(line,"%9d %12lld %n",&pid,&stamp,&offset)!=2||pid<2||!offset||
        stamp>now||stamp<now-22||kill(pid,0))return "Check the Game Mode helper";
     const char *m=line+offset;
-    if(strstr(m,"Game Mode signal on.")||strstr(m,"Game Mode already active."))return "Playing with Game Mode";
+    if(strstr(m,"Game Mode signal on.")||strstr(m,"Game Mode already active."))return "Standard · Game Mode on";
     if(strstr(m,"failed")||strstr(m,"stopped")||strstr(m,"unavailable")||strstr(m,"did not engage"))
         return "Playing · Game Mode unavailable";
     return waiting;
 }
 static const char *route(void){
-    if(latency_running())return latency_status();
+    if(latency_running()&&(*latency_last||latency_restoring()))return latency_status();
     char path[PATH_MAX],line[640];struct stat st;
     if(snprintf(path,sizeof path,"%slive-airpods-monitor.state",scratch)>=sizeof path)return "Ready for Live";
     int fd=open(path,O_NOFOLLOW|O_NONBLOCK|O_RDONLY|O_CLOEXEC);
@@ -380,27 +393,14 @@ static void pollTask(void){
 static void dispatch(int op){
     if(op<=NONE||op>=COUNT||busy())return;
     if(op==SETTINGS){settings();return;}
+    if(op==OFF||op==HANDOFF)lower_reset();
     if(latency_running()){
-        if(op==OFF||op==HANDOFF||op==END_LOWER){
-            if(!after_test||op==OFF)after_test=op;
+        if(op==OFF||op==HANDOFF){
+            if(!after_lower||op==OFF)after_lower=op;
             latency_stop();paint();
         }
         return;
     }
-    if(op==TEST_LOWER){
-        char exe[PATH_MAX];
-        if(state!=READY||quitting)return;
-        if(snprintf(exe,sizeof exe,"%s/../../Helpers/RouteGuard",resources)>=sizeof exe||
-           !latency_start(exe,env)){
-            dialog("Couldn’t start the latency test","Reopen Headphone Relay and try again.",NULL);
-            return;
-        }
-        after_test=0;
-        SET(window,"makeKeyAndOrderFront:",NULL);
-        BOOL(app,"activateIgnoringOtherApps:",1);
-        paint();return;
-    }
-    if(op==END_LOWER)return;
     if(op==CHECK){refresh();return;}
     if(op==HELP||op==DRIVER){
         Obj url=op==HELP?O(cls("NSURL"),"fileURLWithPath:",O(str(resources),"stringByAppendingPathComponent:",str("Guide.txt"))):
@@ -425,14 +425,23 @@ static void pollLatency(void){
         if(before!=latency_status())paint();
         return;
     }
-    int follow=after_test;after_test=0;
+    int follow=after_lower;after_lower=0;
+    lower_reset();
     if(quitting)return;
-    if(result==-2||(result<0&&!follow)){
-        dialog(result==-2?"Check the audio output":"Latency test ended",
-            result==-2?"Stop playback, then choose Restore in Headphone Relay.":latency_status(),NULL);
-    }
+    /* Preflight refusals and closed-route errors fall back quietly. Only a failed restore alerts. */
+    if(result==-2)dialog("Check the audio output","Stop playback, then choose Restore in Headphone Relay.",NULL);
     if(result!=-2&&(follow==OFF||follow==HANDOFF))dispatch(follow);
     else refresh();
+}
+/* Quietly start the bundled guard. Called only from the live panel loop.
+   Never activates the app or alerts. */
+static void beginLower(void){
+    char exe[PATH_MAX];
+    if(snprintf(exe,sizeof exe,"%s/../../Helpers/RouteGuard",resources)>=sizeof exe||
+       !latency_start(exe,env)){
+        lower_reset();return;
+    }
+    after_lower=0;paint();
 }
 
 static Obj imageFile(const char *name){
@@ -511,10 +520,7 @@ static Obj dockMenu(Obj self,Obj cmd,Obj application){
         Obj item=menuItem(menu,state==READY?"Turn Headphone Relay Off":"Turn Headphone Relay On",state==READY?OFF:ON);
         SET(item,"setAction:",sel("dockSwitch:"));
         BOOL(item,"setEnabled:",!switching&&!quitting&&!busy());
-        if(state==READY){
-            Obj trial=menuItem(menu,trial_label(),latency_running()?END_LOWER:TEST_LOWER);
-            BOOL(trial,"setEnabled:",!switching&&!quitting&&!busy());
-        }
+        if(state==READY)lowerRow(menu);
         divide(menu);
     }
     Obj item=menuItem(menu,"Open Headphone Relay…",0);
@@ -630,6 +636,10 @@ static int panel(void){
         if(requested){int action=requested;requested=NONE;dispatch(action);}
         if(busy())pollTask();
         pollLatency();
+        if(!busy()&&!quitting&&state==READY&&!latency_running()&&!requested){
+            lower_watch=true;
+            if(automatic_due())beginLower();
+        }else if(lower_watch&&(quitting||state!=READY))lower_reset();
         bool visible=FN(signed char)(window,sel("isVisible"))||FN(signed char)(window,sel("isMiniaturized"));
         if(!visible&&wasVisible&&state==FRESH)quitting=true;
         wasVisible=visible;
@@ -651,6 +661,7 @@ static int panel(void){
         }
         N(app,"updateWindows");N(turn,"drain");
     }
+    if(lower_watch)lower_reset(); /* quit decided later in the final turn */
     N(pool,"drain");return 0;
 }
 int main(int argc,char **argv){

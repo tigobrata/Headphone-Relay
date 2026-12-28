@@ -2,31 +2,28 @@
 
 [**Download the experimental Mac ZIP**](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/experimental-lower-latency/Headphone-Relay-0.3.7-experimental-with-Uninstaller-macOS.zip) · [Latest stable · 0.3.6](https://github.com/tigobrata/Headphone-Relay/tree/main) · [Version history](CHANGELOG.md) · [Uninstall](#uninstall)
 
-**For testing only.** Stay on 0.3.6 for regular Ableton sessions. This is the same Headphone Relay app with a temporary test available in its Dock menu and Settings. It opens in normal monitoring. The [Universal experiment](https://github.com/tigobrata/Headphone-Relay/tree/experimental-universal) tests other apps separately.
+**For testing only.** Stay on 0.3.6 for regular Ableton sessions. This version tries the shorter audio path automatically. Use the same On/Off switch as usual. The [Universal experiment](https://github.com/tigobrata/Headphone-Relay/tree/experimental-universal) tests other apps separately.
 
-Use a separate test Mac with only one build installed. This preview uses the same app name, login items, output and Game Mode settings as 0.3.6. It can replace an existing copy. Keep the matching uninstaller from each ZIP.
+Keep only one version installed at a time. This preview uses the same app name, login items, output and Game Mode settings as 0.3.6. It can replace an existing copy. Keep the matching uninstaller from each ZIP.
 
-**0.3.7 · Experimental · build 37.1.** Click the version below the switch or choose **About** in the app menu or Settings to see the exact build.
+**0.3.7 · Experimental · build 37.2.** Click the version below the switch or choose **About** in the app menu or Settings to see the exact build.
 
 <img src="docs/monitoring.png" width="356" alt="Headphone Relay 0.3.7 showing the Experimental label underneath the switch">
 
-## Compare the two paths
+## Turn it on and play
 
-1. [Set up once](#set-up-once). Listen through normal monitoring in Live first.
-2. Pause Live and all other audio, including browsers. Stop calls and recordings. Keep one Live audio engine open with **No Device** for input. Leave stereo AirPods selected in Mac Sound.
-3. Right-click **Headphone Relay** in the Dock and choose **Test Lower Latency**. Wait for **Play in Live**. Play the same passage and try the same live notes for at least 30 seconds. Keep Live at 48 kHz and 512 samples.
-4. Stop playback. Choose **End Latency Test** in the same menu to restore normal monitoring. **Off** ends the test and stops monitoring. **Quit** ends the test and leaves your regular monitoring preference intact.
+**On** starts standard monitoring with automatic Game Mode. Keep the app running. You can close its window. After sustained playback, the app looks for a quiet pause while you edit in Live. If the route is safe, it connects Live AirPods straight to your selected AirPods for the next notes. There is no separate command.
 
-The first switch can take a moment. Changing the route during playback can interrupt it. If the test is interrupted, stop playback and recording. If the app shows **Restore audio**, use **Restore** before trying again. [Recovery guide](Kit/Guide.txt)
+Right-click the Dock icon or open Settings to see the current route.
 
-## What changes during the test?
+- **Standard audio** uses the regular relay. It can already have Game Mode on.
+- **✓ Lower latency** means the shorter route and Game Mode are both active. The checkmark only appears after verification. A Game Mode banner alone cannot confirm which route is active.
 
-- **Latency** — Live sends audio to the AirPods through its existing output, skipping the normal queue. The regular queue target is about 21 ms. Both paths reached 30 ms on the Bluetooth portion in separate runs. Actual savings and key-to-ear latency remain unmeasured. Game Mode and Bluetooth still take time to settle.
-- **BlackHole 2ch** — Keep it installed. It supports playback detection, normal monitoring, silence when the AirPods are away and restoration after the test.
-- **Pauses and iPhone** — The test can keep the AirPods and Game Mode active through pauses. Use **Settings → Release for iPhone** or select the AirPods on the phone. Losing the AirPods, mic activity or another audio app can end the test. Select the AirPods again in Mac Sound to return to normal monitoring. The test stays off.
-- **Screen recording** — Start the test before recording. A supported system capture should keep the existing single path. Stop recording before ending the test. Transitions and unsupported recorders may cause gaps or doubling. Check a short take. Real recording and iPhone handoff in this version still need confirmation.
+The first passage uses standard audio. The change needs a single Live audio engine, no Live input, a sustained session followed by several quiet seconds in Live, and no competing audio or recording. If any check fails, the app quietly stays on standard audio. It can try again after new playback. The app detects quiet audio, so a long musical rest can also qualify. Switching can briefly interrupt the next sound.
 
-The stable version’s [timing estimates](https://github.com/tigobrata/Headphone-Relay/blob/main/RELEASE.md#latency-tests) describe normal monitoring. [What we tested here](RELEASE.md#handoff-and-queue-tests)
+**Handoff and recording.** The short path can keep your AirPods and Game Mode active through pauses. Select your AirPods on the phone or choose **Release for iPhone** to hand off. When you select them again in Mac Sound, playback starts on the standard path. A supported system recording can continue on a verified single path. Other input, another audio app or losing the selected output can end the short path. Keep BlackHole installed for standard playback and recovery.
+
+Both routes have reached **30 ms on Bluetooth**. We have yet to measure the difference from a key strike to sound. See [measurements and limits](RELEASE.md#latency-tests). For normal monitoring only, use [stable 0.3.6](https://github.com/tigobrata/Headphone-Relay/tree/main). If a restore fails, stop playback and use **Restore** in the app.
 
 ## Set up once
 
@@ -45,7 +42,7 @@ You’ll need an Apple silicon Mac with macOS 15 or later, AirPods and Ableton L
 SHA-256 of the 0.3.7 experimental download
 
 ```text
-2c1283e2c5d04eee932e02cabc2a365255213389541115b36767110ad99a94f4
+89e636809016da82830f2d9f93a44677e2079572998262277cdb461c28aaacd2
 ```
 
 A matching digest confirms you have the same file. See [security notes](SECURITY.md) for what it can verify.
@@ -54,14 +51,14 @@ A matching digest confirms you have the same file. See [security notes](SECURITY
 
 ## Normal monitoring
 
-Outside a test, click the headphones in the menu bar and use the switch inside. Right-click the Dock icon for the same On/Off switch.
+Click the headphones in the menu bar and use the switch inside. Right-click the Dock icon for the same On/Off switch.
 
 **On** starts monitoring at login. Game Mode is requested when Live audio reaches the selected stereo AirPods. Connecting headphones alone won’t start it. The stream can stay warm for 30 seconds while you edit in Live. A headset call takes priority.
 
 - **Switching devices** — Select the AirPods on your iPhone if they don’t switch automatically. The relay goes silent when they leave. Select them again in Mac Sound to return.
 - **Screen recording** — During supported macOS system recordings the relay tries to keep a single path to the AirPods so the recording gets one copy while you keep listening. A transition can briefly interrupt or overlap audio. Start recording before playback and check a short take. See [recording limits](Kit/Guide.txt).
 
-**Off** stops monitoring and the relay’s Game Mode requests. Live stays silent on this output until you turn it on again. Closing the window keeps the menu bar and Dock controls available. They return at login. **Quit Headphone Relay** ends any test, closes the controls and leaves your normal monitoring choice in place. Reopen the app from Applications to bring them back.
+**Off** stops monitoring and the relay’s Game Mode requests. Live stays silent on this output until you turn it on again. Closing the window keeps the menu bar and Dock controls available. They return at login. **Quit Headphone Relay** restores standard routing, closes the controls and leaves your normal monitoring choice in place. Reopen the app from Applications to bring them back.
 
 **What setup changes** — Administrator approval relaxes two Mac-wide Game Mode requirements. Other games can use Game Mode in the background or outside full screen, which can slow other apps. This persists through Off. **Settings → Maintenance → Reset Setup** restores the saved settings. **Uninstall Headphone Relay** also removes the device after you select another Live output.
 

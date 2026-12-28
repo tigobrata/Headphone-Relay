@@ -5,8 +5,9 @@
 #undef NDEBUG
 #include <assert.h>
 
-enum { BUS=2, BH, PODS, MIC, SPEAKER, LIVE_APP, READER, OTHER, LIVE2, STREAM };
+enum { BUS=2, BH, PODS, MIC, SPEAKER, LIVE_APP, READER, OTHER, LIVE2, STREAM, WARM };
 static int member,pending,lag;          /* member: 0 BlackHole, 1 AirPods, 2 foreign */
+static bool warmWriter,badWriter;
 static bool failWrite,noList,stalled,busGap,busMissing,liveOn,liveIn,liveListed,liveTwo,liveOnBus,
             readerIn,readerOut,otherIn,otherOut,replayd,micBusy,podsBusy,hfp;
 static U recordInput;
@@ -37,10 +38,11 @@ static Status graph(U d,const Address *a,U q,const void *ignored,U *size,void *o
     case 'sOut':UINT(SPEAKER);
     case 'prs#':{
         if(noList)return -1;
-        U procs[4],n=0;
+        U procs[5],n=0;
         if(liveListed)procs[n++]=LIVE_APP;
         procs[n++]=READER;procs[n++]=OTHER;
         if(liveTwo)procs[n++]=LIVE2;
+        if(warmWriter)procs[n++]=WARM;
         BYTES(procs,n*sizeof(U));
     }
     case 'dev#':{
@@ -49,11 +51,11 @@ static Status graph(U d,const Address *a,U q,const void *ignored,U *size,void *o
         BYTES(devs,sizeof devs);
     }
     case 'piri':UINT(d==LIVE_APP?liveIn:d==READER?readerIn:d==OTHER?(otherIn||replayd):0);
-    case 'piro':UINT(d==LIVE_APP?liveOn:d==READER?readerOut:d==OTHER?otherOut:d==LIVE2);
+    case 'piro':UINT(d==LIVE_APP?liveOn:d==READER?readerOut:d==OTHER?otherOut:(d==LIVE2||d==WARM));
     case 'ppid':UINT(d==READER?readerPid:100000+d);
     case 'pbid':
         if(d==LIVE_APP||d==LIVE2)OBJECT(text("com.ableton.live"));
-        if(d==READER)OBJECT(text("local.live-airpods-stereo"));
+        if(d==READER||d==WARM)OBJECT(text("local.live-airpods-stereo"));
         if(d==OTHER)OBJECT(text(replayd?"com.apple.replayd":"com.example.player"));
         return -1;
     case 'pdv#':
@@ -63,6 +65,7 @@ static Status graph(U d,const Address *a,U q,const void *ignored,U *size,void *o
         }
         if(d==LIVE_APP&&a->scope==INPUT&&liveIn)UINT(MIC);
         if(d==LIVE2&&a->scope==OUTPUT)UINT(BH);
+        if(d==WARM&&a->scope==OUTPUT)UINT(badWriter?SPEAKER:PODS);
         if(d==READER&&a->scope==INPUT&&readerIn)UINT(BH);
         if(d==READER&&a->scope==OUTPUT&&readerOut)UINT(PODS);
         if(d==OTHER&&a->scope==OUTPUT&&otherOut)UINT(SPEAKER);
@@ -130,6 +133,7 @@ static bool locked_elsewhere(void){
     close(other);return busy;
 }
 static void baseline(void){
+    warmWriter=badWriter=false;
     member=0;pending=-1;lag=0;recordInput=0;
     failWrite=noList=stalled=busGap=busMissing=liveIn=liveTwo=liveOnBus=false;
     readerOut=otherIn=otherOut=replayd=micBusy=podsBusy=hfp=false;
@@ -188,6 +192,37 @@ int main(void){
     folder=open(path,O_DIRECTORY|O_RDONLY|O_CLOEXEC);assert(folder>=0);
     direct_folder=open_folder;direct_clock=clock_now;
     DirectRoute r;
+
+    /* The only permitted overlap is the pinned silent monitor leaving.
+       Never report ready while the old output is still open. */
+    baseline();podsBusy=warmWriter=true;
+    assert(!direct_prepare_for(&r,100000+WARM));
+    assert(!direct_attach(&r)&&!direct_poll(&r)&&!direct_ready(&r));
+    warmWriter=podsBusy=readerIn=false;
+    assert(!direct_poll(&r)&&direct_ready(&r));
+    warmWriter=true;assert(direct_poll(&r)==DIRECT_MONITOR);
+    restored(&r,2);
+    for(int trial=0;trial<10;trial++){
+        baseline();podsBusy=warmWriter=true;
+        switch(trial){
+        case 0:liveTwo=true;break;
+        case 1:replayd=true;break;
+        case 2:micBusy=true;break;
+        case 3:otherOut=true;break;
+        case 4:otherIn=true;break;
+        case 5:readerIn=false;break;
+        case 6:badWriter=true;break;
+        case 7:warmWriter=false;break;
+        case 8:liveIn=true;break;
+        case 9:break;
+        }
+        assert(direct_prepare_for(&r,100000+WARM+(trial==9)));
+        restored(&r,0);
+    }
+    baseline();podsBusy=warmWriter=true;
+    assert(!direct_prepare_for(&r,100000+WARM));
+    otherIn=true;assert(direct_attach(&r)==DIRECT_CAPTURE);restored(&r,0);
+    puts("PASS automatic route, warm monitor overlap, 11 unsafe cases with no writes");
 
     /* A zeroed or unprepared route is harmless and never closes fd 0. */
     {

@@ -1,4 +1,4 @@
-# Privacy · Headphone Relay 0.3.7 experimental for Ableton Live · build 37.1
+# Privacy · Headphone Relay 0.3.7 experimental for Ableton Live · build 37.2
 
 Opening the menu bar panel shows the current switch state. Only changing the switch starts or stops monitoring. See [component versions](RELEASE.md#versions-in-this-download).
 
@@ -6,9 +6,9 @@ The audio monitor reads a dedicated BlackHole 2ch virtual input while a compatib
 
 The app has no analytics, accounts, internet service, remote control server, code downloads or automatic updates. A user-selected link opens the BlackHole publisher’s website in the browser. The bundled developer timing script reads recent Bluetooth timing from the Mac’s local audio log. Keep diagnostic output private and share only redacted numbers.
 
-## Lower latency test
+## Automatic lower latency
 
-When you start the test, a bundled helper checks active audio clients and device membership. It can temporarily change the one device behind Live AirPods and request Game Mode. It uses a private, local recovery receipt with a digest of the selected device identifier. It opens no microphone and does not read or record audio. The test ends on restoration, handoff, incompatible input or another app taking audio. A failed restoration can leave the receipt for recovery.
+While On, the app checks local monitor reports for a quiet pause after sustained playback. A bundled helper checks the active audio clients, selected device, foreground process ID and the existing Game Mode request. It can temporarily change the one device behind Live AirPods and request Game Mode. It uses a private, local recovery receipt with a digest of the selected device identifier. It opens no microphone and does not read or record audio. The shorter route ends on restoration, handoff, incompatible input or another app taking audio. A failed restoration can leave the receipt for recovery.
 
 ## Setup and recording
 

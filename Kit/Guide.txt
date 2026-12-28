@@ -34,13 +34,13 @@ On starts the monitor and Game Mode helper at login. When you play through stere
 
 Off stops the monitor and helpers across logins. Live stays silent on this output until you turn it back on. To listen elsewhere, explicitly select another output in Live.
 
-LOWER LATENCY TEST   ·   LOCAL PREVIEW
+AUTOMATIC LOWER LATENCY   ·   EXPERIMENTAL BUILD 37.2
 
-Normal monitoring starts by default. To compare it with a shorter audio path, use one Live session, pause playback in all apps and wait for the AirPods to be released. Right-click Headphone Relay in the Dock and choose Test Lower Latency. When you see “Play in Live”, start playing. To return to normal, stop playback and choose End Latency Test in the same menu. Both commands are also in Settings.
+Leave the switch On and play normally. Live starts with standard audio and automatic Game Mode. The app looks for sustained playback followed by several seconds of quiet while editing in Live. When there is one Live audio engine, no Live input and no other audio, it can connect Live AirPods directly to the selected stereo AirPods. This skips the normal queue without changing the buffer. A long musical rest can count as a pause. A transition can briefly interrupt sound.
 
-This test changes the device behind Live AirPods. It temporarily connects Live to the selected stereo AirPods and skips the relay queue. Game Mode stays requested, even while paused. Leave BlackHole installed. It keeps Live routed safely when the AirPods leave and powers normal monitoring. Starting or ending a test can briefly interrupt sound. No particular delay is guaranteed.
+The Dock menu and Settings show Standard audio or a checkmark beside Lower latency. The checkmark means the route and Game Mode are verified. No separate control is needed. A Game Mode banner can appear on either route. Keep BlackHole installed.
 
-An established test keeps one audio path for recognized macOS screen audio capture. Start the test before recording and end it after recording. Other audio apps, calls or a change of output can end the test. For a phone handoff, use Settings → Release for iPhone or choose the AirPods on the phone. Select them again in Mac Sound to resume normal monitoring. The test does not restart automatically. Off and Quit both end the test.
+The shorter route can hold AirPods through pauses. Another audio app, a call or a handoff can end it. Recognized system recording can keep using a verified single path. Off stops monitoring. Quit restores standard audio and closes the controls. Stop playback before manual recovery.
 
 PHONE AND VOICE
 

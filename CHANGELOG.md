@@ -8,9 +8,11 @@
 
 ## 0.3.7 · Experimental lower latency
 
+- **Build 37.2** replaces the manual latency test with a background check during quiet editing after playback. The Dock and Settings show a checkmark only after the faster path is ready. Temporary conflicts keep standard audio running without a dialog. Off, Quit and handoff restore the original output. The monitor, buffer settings and Game Mode components are unchanged.
+
 - **Build 37.1** shows the release channel and version below the switch. Click it to open the native About window. The audio components are unchanged. Keep the uninstaller from the same ZIP.
 
-- Added **Test Lower Latency** to Headphone Relay’s Dock menu and Settings. The experiment is temporary. Normal monitoring stays the default.
+- **Build 37** added **Test Lower Latency** to Headphone Relay’s Dock menu and Settings. The experiment is temporary. Normal monitoring stays the default.
 - Temporarily replace BlackHole with the selected stereo AirPods on the existing output, request Game Mode, then restore the original path. Preserve the 512-sample buffer.
 - Keep a single route through supported screen capture once the test has settled. Exit on handoff, conflicting audio or mic use. A matching recovery receipt allows restoration after interruption.
 - Include a matching 0.3.7 uninstaller. [Tests and limits](RELEASE.md)

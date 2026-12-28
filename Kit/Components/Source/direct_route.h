@@ -1,4 +1,4 @@
-/* Opt-in test of lower latency in Headphone Relay 0.3.7. With playback stopped on the dedicated
+/* Automatic lower latency in Headphone Relay 0.3.7. During a verified quiet edit on the dedicated
    Live AirPods bus, swap the bus member from BlackHole 2ch to the selected
    AirPods, then put it back. Reuses the protected recording-mode receipt,
    composition and restore helpers of single.c, never the automatic
@@ -29,6 +29,7 @@ typedef struct {
     int dir;                /* Live AirPods folder. Valid only while opened. */
     bool opened,locked,prepared,marked,written,attached,swapSeen,settled,failed,capturing;
     U bus,bh,ap,liveProc,livePid,reader,readerPid;
+    U warmMonitor;             /* verified silent output owner, only before attach */
     Q attachedAt,invalidSince;
     const char *why;
     char uid[256];
@@ -45,14 +46,14 @@ static const char DIRECT_SELECT[]="Select stereo AirPods as the Mac output.";
 static const char DIRECT_FORMAT[]="Use 48 kHz stereo for Live AirPods and AirPods.";
 static const char DIRECT_FRAMES[]="Use a 512-sample buffer.";
 static const char DIRECT_PLAY[]="Select Live AirPods in Live and leave playback stopped.";
-static const char DIRECT_LIVE_INPUT[]="Turn off Live's audio input first.";
-static const char DIRECT_LIVE_ONE[]="Quit other Live sessions first.";
+static const char DIRECT_LIVE_INPUT[]="Standard audio with a Live input.";
+static const char DIRECT_LIVE_ONE[]="Standard audio for multiple Live sessions.";
 static const char DIRECT_LIVE_GONE[]="Live quit or restarted.";
 static const char DIRECT_LIVE_OUTPUT[]="Live changed its output.";
-static const char DIRECT_CAPTURE[]="Stop recording or mic use first.";
-static const char DIRECT_OTHER[]="Stop other audio apps first.";
+static const char DIRECT_CAPTURE[]="Standard audio while another input is active.";
+static const char DIRECT_OTHER[]="Standard audio while another app plays.";
 static const char DIRECT_MONITOR[]="Live AirPods monitor is not idle.";
-static const char DIRECT_HEADSET[]="Pause audio in other apps, then try again.";
+static const char DIRECT_HEADSET[]="The output is in use.";
 static const char DIRECT_STATUS[]="Audio status is unavailable. Try again.";
 static const char DIRECT_CHANGED[]="Audio setup changed. Try again.";
 static const char DIRECT_SEQUENCE[]="Prepare the test first.";
@@ -98,7 +99,9 @@ static DirectCheck direct_scan(DirectRoute *r,U bh,U expect,U transit,bool pinne
     U ps[512],n=ids(SYSTEM,'prs#',GLOBAL,ps,512);
     if(!n)return (DirectCheck){DIRECT_GAP,DIRECT_STATUS};
     U live=0,livePid=0,reader=0,readerPid=0;
-    bool listed=false,gap=false,playing=false,capturing=false;
+    bool listed=false,gap=false,playing=false,capturing=false,warmWriter=false;
+    bool needsWriter=r->warmMonitor&&!r->written;
+    U warmDevice=needsWriter?destination():r->ap;
     for(U i=0;i<n;i++){
         U p=ps[i];
         if(pinned&&p==r->liveProc)listed=true;
@@ -118,6 +121,16 @@ static DirectCheck direct_scan(DirectRoute *r,U bh,U expect,U transit,bool pinne
             if(k==1&&devs[0]==expect&&pid)playing=true;
             else gap=true;
         }else if(!strcmp(id,"local.live-airpods-stereo")){
+            /* The monitor and its virtual-input reader are separate processes.
+               Accept only our independently verified warm monitor on the exact
+               selected stereo device. Never mark ready until it has let go. */
+            if(out&&r->warmMonitor&&pid==r->warmMonitor&&!in&&!r->settled&&!warmWriter){
+                k=ids(p,'pdv#',OUTPUT,devs,16);
+                if(k!=1||!warmDevice||devs[0]!=warmDevice)return direct_bad(DIRECT_MONITOR);
+                warmWriter=true;
+                if(r->written)gap=true;
+                continue;
+            }
             if(out||reader)return direct_bad(DIRECT_MONITOR);
             if(pinned&&(p!=r->reader||(pid&&pid!=r->readerPid)))return direct_bad(DIRECT_MONITOR);
             reader=p;readerPid=pid;
@@ -137,6 +150,7 @@ static DirectCheck direct_scan(DirectRoute *r,U bh,U expect,U transit,bool pinne
             capturing=true;
         }else return direct_bad(in?DIRECT_CAPTURE:DIRECT_OTHER);
     }
+    if(needsWriter&&(!warmWriter||!reader))return direct_bad(DIRECT_MONITOR);
     r->capturing=capturing;
     if(pinned&&!listed)return direct_bad(DIRECT_LIVE_GONE);
     if(!pinned){r->liveProc=live;r->livePid=livePid;r->reader=reader;r->readerPid=readerPid;}
@@ -186,7 +200,7 @@ static const char *direct_gate(DirectRoute *r,bool pinned){
     if(integer(bus,'fsiz')!=512||integer(ap,'fsiz')!=512)return DIRECT_FRAMES;
     U mic=mic_for(ap);
     if((mic&&integer(mic,'gone'))||active_capture())return DIRECT_CAPTURE;
-    if(integer(ap,'gone'))return DIRECT_HEADSET;
+    if((integer(ap,'gone')!=0)!=(r->warmMonitor!=0))return DIRECT_HEADSET;
     if(pinned&&(bus!=r->bus||bh!=r->bh||ap!=r->ap||strcmp(uid,r->uid)))return DIRECT_CHANGED;
     DirectCheck s=direct_scan(r,bh,bh,0,pinned);
     if(s.state!=DIRECT_OK)return s.why;
@@ -198,8 +212,8 @@ static const char *direct_gate(DirectRoute *r,bool pinned){
     return NULL;
 }
 
-static const char *direct_prepare(DirectRoute *r){
-    *r=(DirectRoute){.dir=-1};
+static const char *direct_prepare_for(DirectRoute *r,U warmMonitor){
+    *r=(DirectRoute){.dir=-1,.warmMonitor=warmMonitor};
     if(!AudioObjectGetPropertyData||!CFRelease||!makeData||!hash256)return direct_fail(r,DIRECT_UNAVAILABLE);
     if(getuid()==0||getuid()!=geteuid())return direct_fail(r,DIRECT_ACCOUNT);
     int dir=direct_folder();
@@ -212,6 +226,8 @@ static const char *direct_prepare(DirectRoute *r){
     r->prepared=true;
     return NULL;
 }
+
+static const char *direct_prepare(DirectRoute *r){return direct_prepare_for(r,0);}
 
 static const char *direct_attach(DirectRoute *r){
     if(!r->prepared||!r->locked||r->marked||r->attached||r->failed)

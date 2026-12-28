@@ -34,6 +34,8 @@ static const char *latency_label="Off";
 static void latency_close(int *fd){if(*fd>=0)close(*fd);*fd=-1;}
 static bool latency_running(void){return latency_pid>0;}
 static bool latency_ready(void){return latency_pid>0&&latency_live&&!latency_halting;}
+/* True while a running helper is stopping or has reported RETURNING. */
+static bool latency_restoring(void){return latency_pid>0&&(latency_halting||!strcmp(latency_last,"RETURNING"));}
 static const char *latency_status(void){return latency_label;}
 
 /* Present fixed status messages supplied by the bundled guard. */
@@ -46,10 +48,10 @@ static void latency_take(const char *s){
     snprintf(latency_last,sizeof latency_last,"%s",s);
     bool capturing=!strcmp(s,"CAPTURING");
     latency_live=!latency_halting&&(capturing||!strcmp(s,"READY"));
-    if(latency_live)latency_label=capturing?"Recording · One audio path":"Latency test · Play in Live";
-    else if(!strcmp(s,"RETURNING"))latency_label="Restoring normal audio…";
+    if(latency_live)latency_label=capturing?"Recording · One audio path":"Lower latency active";
+    else if(!strcmp(s,"RETURNING"))latency_label="Restoring standard audio…";
     else if(!latency_halting&&!strcmp(s,"CONNECTING"))latency_label="Connecting to AirPods…";
-    else if(!latency_halting&&!strcmp(s,"WARMING"))latency_label="Starting Game Mode…";
+    else if(!latency_halting&&!strcmp(s,"WARMING"))latency_label="Verifying Game Mode…";
 }
 static void latency_drain(void){
     char chunk[256];ssize_t n;
