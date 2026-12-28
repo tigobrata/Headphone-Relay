@@ -1,8 +1,17 @@
-# Version history
+# Version history · 0.3.7 experimental lower latency
+
+**Latest stable · [Headphone Relay 0.3.6](https://github.com/tigobrata/Headphone-Relay/tree/main)** for Ableton Live. New latency work and Universal builds stay experimental until explicitly promoted. Their version numbers track separate experiments.
 
 [Download 0.3.6 for Mac](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/main/Headphone-Relay-0.3.6-with-Uninstaller-macOS.zip) · [Stable source checkpoint](https://github.com/tigobrata/Headphone-Relay/tree/stable-0.3.6) · [Latency tests](https://github.com/tigobrata/Headphone-Relay/blob/stable-0.3.6/RELEASE.md#latency-tests)
 
-**Upgrading from 0.3.4?** Click the headphones to see the switch, then use the switch to change playback. The audio engine is unchanged. The Mac download is a beta with an ad hoc signature and no Apple notarization.
+**Upgrading from 0.3.4?** Click the headphones to see the switch, then use the switch to change playback. The audio engine is unchanged. The stable Mac download is ad hoc signed and has no Apple notarization.
+
+## 0.3.7 · Experimental lower latency
+
+- Added **Test Lower Latency** to Headphone Relay’s Dock menu and Settings. The experiment is temporary. Normal monitoring stays the default.
+- Temporarily replace BlackHole with the selected stereo AirPods on the existing output, request Game Mode, then restore the original path. Preserve the 512-sample buffer.
+- Keep a single route through supported screen capture once the test has settled. Exit on handoff, conflicting audio or mic use. A matching recovery receipt allows restoration after interruption.
+- Include a matching 0.3.7 uninstaller. [Tests and limits](RELEASE.md)
 
 ## 0.4.0 · Experimental Universal preview
 
@@ -10,7 +19,7 @@
 
 Select **Headphone Relay** as the output in a compatible app. The preview follows the active source automatically or lets you limit it to one app. Real playback in other DAWs still needs testing. This is a separate experiment. Keep 0.3.6 for Ableton sessions you rely on.
 
-## 0.3.6 · Current Ableton beta
+## 0.3.6 · Latest stable for Ableton Live
 
 - The refreshed ZIP includes **Uninstall Headphone Relay**. Its checksum changed because it includes the companion. All 42 files in the listening app are unchanged.
 

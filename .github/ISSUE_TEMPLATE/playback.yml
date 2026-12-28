@@ -5,11 +5,22 @@ body:
   - type: markdown
     attributes:
       value: "For sensitive issues see SECURITY.md and request private contact without posting details. Do not attach recordings, device IDs, personal paths, full logs or Live projects."
+  - type: dropdown
+    id: release
+    attributes:
+      label: Which download did you use?
+      options:
+        - Stable for Ableton Live
+        - Experimental lower latency for Live
+        - Experimental Universal
+        - Other or built from source
+    validations:
+      required: true
   - type: input
     id: versions
     attributes:
       label: Headphone Relay version, macOS version and source app
-      description: Include the edition (Ableton or Universal) and the version of the app playing audio.
+      description: Include the version of the app playing audio.
     validations:
       required: true
   - type: dropdown

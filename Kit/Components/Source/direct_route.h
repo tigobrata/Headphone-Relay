@@ -1,0 +1,300 @@
+/* Opt-in test of lower latency in Headphone Relay 0.3.7. With playback stopped on the dedicated
+   Live AirPods bus, swap the bus member from BlackHole 2ch to the selected
+   AirPods, then put it back. Reuses the protected recording-mode receipt,
+   composition and restore helpers of single.c, never the automatic
+   (RELAY_MONITOR) receipt. Writes only the bus composition and the receipt.
+   No defaults, buffers, mics, other devices or sound. Control thread only.
+   Caller: load_audio() and libraries() first, then direct_prepare(),
+   direct_attach(), direct_poll() on a timer, and direct_close() after every
+   direct_prepare(), including after any failure. A zeroed DirectRoute is
+   also safe to close. NULL means allowed. Reasons are short, fixed text. */
+#pragma once
+#if defined(RELAY_MONITOR) || defined(BH_UID)
+#error "direct_route.h needs its own recording-mode copy of single.c"
+#endif
+#ifndef UNIT_TEST
+#define UNIT_TEST 1
+#define DIRECT_ROUTE_OWNS_UNIT_TEST
+#endif
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wunused-function"
+#include "single.c"
+#pragma clang diagnostic pop
+#ifdef DIRECT_ROUTE_OWNS_UNIT_TEST
+#undef UNIT_TEST
+#undef DIRECT_ROUTE_OWNS_UNIT_TEST
+#endif
+
+typedef struct {
+    int dir;                /* Live AirPods folder. Valid only while opened. */
+    bool opened,locked,prepared,marked,written,attached,swapSeen,settled,failed,capturing;
+    U bus,bh,ap,liveProc,livePid,reader,readerPid;
+    Q attachedAt,invalidSince;
+    const char *why;
+    char uid[256];
+} DirectRoute;
+
+static const char DIRECT_UNAVAILABLE[]="The test is unavailable.";
+static const char DIRECT_ACCOUNT[]="The test needs a standard user session.";
+static const char DIRECT_FOLDER[]="Check the installed monitor folder.";
+static const char DIRECT_LOCKED[]="Another route action is running.";
+static const char DIRECT_PENDING[]="A recording route is pending. Use Recover recording route.";
+static const char DIRECT_BUS[]="Live AirPods output is not ready.";
+static const char DIRECT_SOURCE[]="BlackHole 2ch is not ready.";
+static const char DIRECT_SELECT[]="Select stereo AirPods as the Mac output.";
+static const char DIRECT_FORMAT[]="Use 48 kHz stereo for Live AirPods and AirPods.";
+static const char DIRECT_FRAMES[]="Use a 512-sample buffer.";
+static const char DIRECT_PLAY[]="Select Live AirPods in Live and leave playback stopped.";
+static const char DIRECT_LIVE_INPUT[]="Turn off Live's audio input first.";
+static const char DIRECT_LIVE_ONE[]="Quit other Live sessions first.";
+static const char DIRECT_LIVE_GONE[]="Live quit or restarted.";
+static const char DIRECT_LIVE_OUTPUT[]="Live changed its output.";
+static const char DIRECT_CAPTURE[]="Stop recording or mic use first.";
+static const char DIRECT_OTHER[]="Stop other audio apps first.";
+static const char DIRECT_MONITOR[]="Live AirPods monitor is not idle.";
+static const char DIRECT_HEADSET[]="Pause audio in other apps, then try again.";
+static const char DIRECT_STATUS[]="Audio status is unavailable. Try again.";
+static const char DIRECT_CHANGED[]="Audio setup changed. Try again.";
+static const char DIRECT_SEQUENCE[]="Prepare the test first.";
+static const char DIRECT_RECEIPT[]="Could not save the restore receipt.";
+static const char DIRECT_SWITCH[]="Could not switch to AirPods.";
+static const char DIRECT_INACTIVE[]="The test is not active.";
+static const char DIRECT_LOST[]="AirPods output changed.";
+static const char DIRECT_ROUTE_CHANGED[]="Live AirPods output changed.";
+static const char DIRECT_RESTORE_CHANGED[]="Restore receipt changed.";
+static const char DIRECT_UNSETTLED[]="The test route did not settle.";
+static const char DIRECT_INTERRUPTED[]="The test route was interrupted.";
+
+#define DIRECT_SETTLE_NS 3000000000ULL  /* initial bus and status gaps */
+#define DIRECT_GAP_NS 550000000ULL      /* same debounce as 0.3.6 after settling */
+#define DIRECT_LATE_SWAP_CHECKS 10      /* capped, 100 ms each, restoration only */
+
+/* Seams for unit tests. Production uses the installed folder and monotonic clock. */
+static int (*direct_folder)(void)=route_dir;
+static Q (*direct_clock)(void)=nanos;
+
+enum { DIRECT_OK, DIRECT_GAP, DIRECT_BAD };
+typedef struct {int state;const char *why;} DirectCheck;
+static DirectCheck direct_bad(const char *why){return (DirectCheck){DIRECT_BAD,why};}
+
+static const char *direct_fail(DirectRoute *r,const char *why){
+    r->failed=true;r->settled=false;r->why=why;return why;
+}
+static bool direct_absent(int dir,const char *name){
+    struct stat s;
+    return fstatat(dir,name,&s,AT_SYMLINK_NOFOLLOW)&&errno==ENOENT;
+}
+static bool direct_default(U dev){
+    return dev&&(dev==integer(SYSTEM,'dOut')||dev==integer(SYSTEM,'dIn ')||dev==integer(SYSTEM,'sOut'));
+}
+static pid_t direct_reader_pid(const DirectRoute *r){return r->readerPid>1?(pid_t)r->readerPid:-1;}
+
+/* Whole-system I/O inventory. Allowed: exactly one Live process, output
+   only, on `expect` (or `transit` while settling), and the idle monitor
+   reader, input only on BlackHole. A settled route can remain in place
+   during system audio capture. Refuse all other inputs and outputs.
+   Unpinned (prepare) records identities; pinned requires the same ones. */
+static DirectCheck direct_scan(DirectRoute *r,U bh,U expect,U transit,bool pinned){
+    U ps[512],n=ids(SYSTEM,'prs#',GLOBAL,ps,512);
+    if(!n)return (DirectCheck){DIRECT_GAP,DIRECT_STATUS};
+    U live=0,livePid=0,reader=0,readerPid=0;
+    bool listed=false,gap=false,playing=false,capturing=false;
+    for(U i=0;i<n;i++){
+        U p=ps[i];
+        if(pinned&&p==r->liveProc)listed=true;
+        bool in=integer(p,'piri')!=0,out=integer(p,'piro')!=0;
+        if(!in&&!out)continue;
+        char id[256];
+        if(!strprop(p,'pbid',id,sizeof id))id[0]=0;
+        U pid=integer(p,'ppid'),devs[16],k;
+        if(!strcmp(id,"com.ableton.live")){
+            if(in)return direct_bad(DIRECT_LIVE_INPUT);
+            if(live)return direct_bad(pinned?DIRECT_LIVE_GONE:DIRECT_LIVE_ONE);
+            if(pinned&&(p!=r->liveProc||(pid&&pid!=r->livePid)))return direct_bad(DIRECT_LIVE_GONE);
+            live=p;livePid=pid;
+            k=ids(p,'pdv#',OUTPUT,devs,16);
+            for(U j=0;j<k;j++)
+                if(devs[j]!=expect&&!(transit&&devs[j]==transit))return direct_bad(DIRECT_LIVE_OUTPUT);
+            if(k==1&&devs[0]==expect&&pid)playing=true;
+            else gap=true;
+        }else if(!strcmp(id,"local.live-airpods-stereo")){
+            if(out||reader)return direct_bad(DIRECT_MONITOR);
+            if(pinned&&(p!=r->reader||(pid&&pid!=r->readerPid)))return direct_bad(DIRECT_MONITOR);
+            reader=p;readerPid=pid;
+            k=ids(p,'pdv#',INPUT,devs,16);
+            for(U j=0;j<k;j++)if(devs[j]!=bh)return direct_bad(DIRECT_CAPTURE);
+            if(!k||!pid)gap=true;
+        }else if(pinned&&r->settled&&in&&!out&&!strcmp(id,"com.apple.replayd")){
+            /* One physical output already, no monitor copy. Do not bounce
+               through the regular relay when macOS begins or ends capture.
+               Keep both unrelated clients and headset use disqualifying. */
+            if(!pid)return direct_bad(DIRECT_CAPTURE);
+            U mic=mic_for(r->ap);
+            k=ids(p,'pdv#',INPUT,devs,16);
+            for(U j=0;j<k;j++)
+                if(devs[j]==bh||devs[j]==r->bus||devs[j]==r->ap||devs[j]==mic)
+                    return direct_bad(DIRECT_CAPTURE);
+            capturing=true;
+        }else return direct_bad(in?DIRECT_CAPTURE:DIRECT_OTHER);
+    }
+    r->capturing=capturing;
+    if(pinned&&!listed)return direct_bad(DIRECT_LIVE_GONE);
+    if(!pinned){r->liveProc=live;r->livePid=livePid;r->reader=reader;r->readerPid=readerPid;}
+    if(!playing)return (DirectCheck){DIRECT_GAP,live?DIRECT_STATUS:DIRECT_PLAY};
+    return (DirectCheck){gap?DIRECT_GAP:DIRECT_OK,DIRECT_STATUS};
+}
+
+/* Bus members after the swap. Only the recorded AirPods, or BlackHole
+   while settling. Anything else is a foreign device. */
+static int direct_members(DirectRoute *r,U bus){
+    bool allowBH=!r->settled;
+    U mem[16],n=ids(bus,'agrp',GLOBAL,mem,16);
+    for(U i=0;i<n;i++)if(mem[i]!=r->ap&&!(allowBH&&mem[i]==r->bh))return DIRECT_BAD;
+    Obj list=NULL;
+    if(get(bus,'grup',GLOBAL,&list,sizeof list)!=sizeof list||!list)return DIRECT_GAP;
+    int state=DIRECT_GAP;
+    if(kind(list)==arrayType()){
+        long k=count(list);bool mine=k==1;
+        for(long i=0;i<k&&state!=DIRECT_BAD;i++){
+            Obj item=at(list,i);char uid[256];
+            if(kind(item)!=strType()||!CFStringGetCString(item,uid,sizeof uid,0x08000100))state=DIRECT_BAD;
+            else if(strcmp(uid,r->uid)){
+                if(!allowBH||strcmp(uid,BH_UID))state=DIRECT_BAD;
+                mine=false;
+            }
+        }
+        if(state!=DIRECT_BAD&&mine){
+            r->swapSeen=true;
+            if(n==1&&mem[0]==r->ap)state=DIRECT_OK;
+        }
+    }
+    CFRelease(list);
+    return state;
+}
+
+/* Every condition for a swap, with no writes. Unpinned records the
+   devices and owners. Pinned (attach) requires the same ones. */
+static const char *direct_gate(DirectRoute *r,bool pinned){
+    if(!direct_absent(r->dir,"recording-mode")||!direct_absent(r->dir,"auto-recording"))return DIRECT_PENDING;
+    U bh=source_device(),bus=find_bus(),ap=destination();
+    char uid[256];
+    if(!bh||direct_default(bh))return DIRECT_SOURCE;
+    if(!own(bus)||!pristine(bus,bh))return DIRECT_BUS;
+    if(!ap||!strprop(ap,'uid ',uid,sizeof uid)||!safe_uid(uid))return DIRECT_SELECT;
+    if(rate(bus)!=48000||rate(bh)!=48000||rate(ap)!=48000||!stereo(bh,INPUT))return DIRECT_FORMAT;
+    /* Buffer size is reported per client process. This is this process's view. */
+    if(integer(bus,'fsiz')!=512||integer(ap,'fsiz')!=512)return DIRECT_FRAMES;
+    U mic=mic_for(ap);
+    if((mic&&integer(mic,'gone'))||active_capture())return DIRECT_CAPTURE;
+    if(integer(ap,'gone'))return DIRECT_HEADSET;
+    if(pinned&&(bus!=r->bus||bh!=r->bh||ap!=r->ap||strcmp(uid,r->uid)))return DIRECT_CHANGED;
+    DirectCheck s=direct_scan(r,bh,bh,0,pinned);
+    if(s.state!=DIRECT_OK)return s.why;
+    if(other_capture(bh,direct_reader_pid(r)))return DIRECT_CAPTURE;
+    int state=source_state(bh);
+    if(state==BUSY)return DIRECT_OTHER;
+    if(state!=LIVE||!integer(bus,'gone')||!integer(bh,'gone'))return DIRECT_PLAY;
+    if(!pinned){r->bus=bus;r->bh=bh;r->ap=ap;memcpy(r->uid,uid,sizeof r->uid);}
+    return NULL;
+}
+
+static const char *direct_prepare(DirectRoute *r){
+    *r=(DirectRoute){.dir=-1};
+    if(!AudioObjectGetPropertyData||!CFRelease||!makeData||!hash256)return direct_fail(r,DIRECT_UNAVAILABLE);
+    if(getuid()==0||getuid()!=geteuid())return direct_fail(r,DIRECT_ACCOUNT);
+    int dir=direct_folder();
+    if(dir<0)return direct_fail(r,DIRECT_FOLDER);
+    r->dir=dir;r->opened=true;
+    if(flock(dir,LOCK_EX|LOCK_NB))return direct_fail(r,DIRECT_LOCKED);
+    r->locked=true;
+    const char *why=direct_gate(r,false);
+    if(why)return direct_fail(r,why);
+    r->prepared=true;
+    return NULL;
+}
+
+static const char *direct_attach(DirectRoute *r){
+    if(!r->prepared||!r->locked||r->marked||r->attached||r->failed)
+        return r->failed&&r->why?r->why:DIRECT_SEQUENCE;
+    const char *why=direct_gate(r,true);
+    if(why)return direct_fail(r,why);
+    if(!mark(r->dir,r->uid))return direct_fail(r,DIRECT_RECEIPT);
+    r->marked=true;r->attached=true;r->attachedAt=direct_clock();
+    U mic=mic_for(r->ap);
+    if(destination()!=r->ap||!pristine(r->bus,r->bh)||active_capture()||(mic&&integer(mic,'gone')))
+        return direct_fail(r,DIRECT_CHANGED);
+    /* A rejected write may still land late, so close checks for it either way. */
+    r->written=true;
+    if(!set_member(r->bus,BH_UID,r->uid))return direct_fail(r,DIRECT_SWITCH);
+    return NULL;
+}
+
+/* Non-blocking. NULL while settling or verified. Lost or changed AirPods,
+   mic, conflicting capture or I/O and a different Live fail at once.
+   Missing status, bus or Live samples count only as gaps. */
+static const char *direct_poll(DirectRoute *r){
+    if(r->failed)return r->why?r->why:DIRECT_INACTIVE;
+    if(!r->attached||!r->locked)return DIRECT_INACTIVE;
+    Q now=direct_clock();
+    if(!match(r->dir,r->uid)||!direct_absent(r->dir,"auto-recording"))return direct_fail(r,DIRECT_RESTORE_CHANGED);
+    U ap=destination(),bh=source_device(),bus=find_bus();
+    char uid[256];
+    if(!ap||ap!=r->ap||!strprop(ap,'uid ',uid,sizeof uid)||strcmp(uid,r->uid)||rate(ap)!=48000)
+        return direct_fail(r,DIRECT_LOST);
+    U mic=mic_for(ap);
+    if((mic&&integer(mic,'gone'))||(!r->settled&&active_capture()))return direct_fail(r,DIRECT_CAPTURE);
+    if(bh!=r->bh||direct_default(bh))return direct_fail(r,DIRECT_SOURCE);
+    if(bus&&(bus!=r->bus||direct_default(bus)))return direct_fail(r,DIRECT_ROUTE_CHANGED);
+    int members=bus?direct_members(r,bus):DIRECT_GAP;
+    if(members==DIRECT_BAD)return direct_fail(r,DIRECT_ROUTE_CHANGED);
+    DirectCheck s=direct_scan(r,bh,ap,r->settled?0:bh,true);
+    if(s.state==DIRECT_BAD)return direct_fail(r,s.why);
+    /* direct_scan already refuses every unrelated I/O process. The
+       generic detector also counts replayd itself, which we can service
+       without any change to an already verified one-member route. */
+    if(!r->settled&&other_capture(bh,direct_reader_pid(r)))return direct_fail(r,DIRECT_CAPTURE);
+    bool ok=members==DIRECT_OK&&s.state==DIRECT_OK&&own(bus)&&only_paired(bus,r->uid)&&
+        rate(bus)==48000&&integer(bus,'fsiz')==512&&integer(ap,'fsiz')==512&&
+        integer(bus,'gone')&&integer(ap,'gone');
+    if(ok){r->settled=true;r->invalidSince=0;return NULL;}
+    if(!r->settled)
+        return now>=r->attachedAt&&now-r->attachedAt<DIRECT_SETTLE_NS?NULL:direct_fail(r,DIRECT_UNSETTLED);
+    if(!r->invalidSince)r->invalidSince=now?now:1;
+    return now>=r->invalidSince&&now-r->invalidSince<DIRECT_GAP_NS?NULL:direct_fail(r,DIRECT_INTERRUPTED);
+}
+
+static bool direct_ready(DirectRoute *r){
+    return r&&r->attached&&r->settled&&!r->invalidSince&&!r->failed;
+}
+
+/* reset_route(bus,bh,dir,false) without its console messages and with a
+   capped wait for a swap that was accepted but not yet visible. Receipt
+   only. No recovery override. Never mutates another member. */
+static bool direct_restore(DirectRoute *r){
+    /* Until we drop the directory lock, this matching manual receipt is ours.
+       A stray automatic marker ends the trial but must never trap the direct member. */
+    if(!match(r->dir,r->uid))return false;
+    U bus=find_bus(),bh=source_device();char uid[256];
+    for(int i=0;;i++){
+        if(!own(bus)||bus!=r->bus||!bh||bh!=r->bh||direct_default(bh)||!only(bus,uid))return false;
+        if(!pristine(bus,bh))break;
+        if(!r->written||r->swapSeen||i>=DIRECT_LATE_SWAP_CHECKS)return retire(r->dir);
+        usleep(100000);
+    }
+    if(strcmp(uid,r->uid)||!match(r->dir,uid))return false;
+    if(!set_member(bus,uid,BH_UID)||!await_restore(bus,bh))return false;
+    return retire(r->dir);
+}
+
+/* Always call. True when nothing was changed or the bus is restored and
+   the receipt retired. False leaves the receipt for Recover recording route. */
+static bool direct_close(DirectRoute *r){
+    bool ok=true;
+    if(r->opened){
+        if(r->locked&&r->marked)ok=direct_restore(r);
+        if(r->locked)flock(r->dir,LOCK_UN);
+        close(r->dir);
+    }
+    *r=(DirectRoute){.dir=-1};
+    return ok;
+}

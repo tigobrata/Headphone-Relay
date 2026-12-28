@@ -44,7 +44,27 @@ for key in ("panel", "monitor", "banner", "session"):
     check(f"\x60{name}\x60 | {version(data)[0]} | {version(data)[1]} |" in read("RELEASE.md"),
           f"Check the component table for {key}")
 readme = read("README.md")
-if "Universal" not in package.name:
+stable = "0.3.6"
+if release == stable:
     check("/tree/experimental-universal" in readme and "Headphone-Relay-Universal-" in readme,
           "Link the experimental branch and download")
 print(f"Verified {release}, four bundle versions, uninstaller, download checksum and release documentation")
+
+# Only an explicit promotion can make a new version the default download.
+channel = "main" if release == stable else (
+    "experimental-universal" if "Universal" in package.name else "experimental-lower-latency")
+check((channel != "main") == ("-experimental-" in package.name), "Wrong ZIP channel")
+check(f"/{channel}/{package.name}" in readme, "Wrong branch in download URL")
+first = "\n".join(readme.splitlines()[:8]).lower()
+check(("latest stable" if channel == "main" else "experimental") in first, "Label the download channel")
+check(f"{stable} · Latest stable" in read("CHANGELOG.md"), "Check stable release history")
+if channel == "main":
+    for branch in ("experimental-universal", "experimental-lower-latency"):
+        check(f"/tree/{branch}" in readme, f"Missing experimental branch {branch}")
+if channel == "experimental-lower-latency":
+    with zipfile.ZipFile(package) as archive:
+        guard = archive.getinfo("Headphone Relay.app/Contents/Helpers/RouteGuard")
+        check(guard.external_attr >> 16 & 0o111, "Guard missing or not executable")
+    check("Test Lower Latency" in readme and "End Latency Test" in readme,
+          "Document both entry and exit")
+print(f"Verified release channel {channel}")

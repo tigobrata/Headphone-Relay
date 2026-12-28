@@ -4,7 +4,7 @@ INSTALL
 
 Open the Headphone Relay ZIP and drag Headphone Relay into Applications. Launch it there. No build tools or Terminal commands are required.
 
-This free beta has an ad hoc signature. Apple has not verified the developer or notarized the app. If macOS cannot verify the developer, proceed only if you trust this download. After trying to open it, follow Apple’s guidance in System Settings → Privacy & Security → Open Anyway. Do not ignore a damage or malware warning. Leave Gatekeeper enabled.
+This experimental build has an ad hoc signature. Apple has not verified the developer or notarized the app. If macOS cannot verify the developer, proceed only if you trust this download. After trying to open it, follow Apple’s guidance in System Settings → Privacy & Security → Open Anyway. Do not ignore a damage or malware warning. Leave Gatekeeper enabled.
 
 https://support.apple.com/en-us/102445
 
@@ -31,6 +31,14 @@ Click the headphones in the Mac menu bar to see Headphone Relay’s status. The 
 On starts the monitor and Game Mode helper at login. When you play through stereo AirPods, the helper requests Game Mode automatically. The panel shows when macOS reports Game Mode. Actual Bluetooth delay varies. An active stream stays ready for short pauses while you edit in Live. The Game Mode request may stay active longer while Live remains in front.
 
 Off stops the monitor and helpers across logins. Live stays silent on this output until you turn it back on. To listen elsewhere, explicitly select another output in Live.
+
+LOWER LATENCY TEST   ·   LOCAL PREVIEW
+
+Normal monitoring starts by default. To compare it with a shorter audio path, use one Live session, pause playback in all apps and wait for the AirPods to be released. Right-click Headphone Relay in the Dock and choose Test Lower Latency. When you see “Play in Live”, start playing. To return to normal, stop playback and choose End Latency Test in the same menu. Both commands are also in Settings.
+
+This test changes the device behind Live AirPods. It temporarily connects Live to the selected stereo AirPods and skips the relay queue. Game Mode stays requested, even while paused. Leave BlackHole installed. It keeps Live routed safely when the AirPods leave and powers normal monitoring. Starting or ending a test can briefly interrupt sound. No particular delay is guaranteed.
+
+An established test keeps one audio path for recognized macOS screen audio capture. Start the test before recording and end it after recording. Other audio apps, calls or a change of output can end the test. For a phone handoff, use Settings → Release for iPhone or choose the AirPods on the phone. Select them again in Mac Sound to resume normal monitoring. The test does not restart automatically. Off and Quit both end the test.
 
 PHONE AND VOICE
 

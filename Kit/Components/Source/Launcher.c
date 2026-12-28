@@ -17,6 +17,7 @@
 #include <pwd.h>
 #include <spawn.h>
 #include <signal.h>
+#include "latency_session.h"
 extern int proc_pidpath(int,void*,unsigned);
 typedef void *Obj;
 typedef struct {double x,y,w,h;} Box;
@@ -59,6 +60,11 @@ static int requested;
 static Obj statusItem,barButton,barMenu,icons[4];
 static Obj popover,miniTitle,miniState,miniPower,miniOpen;
 static bool background,quitting,reopen,wasVisible,switching;
+static int after_test;
+static const char *trial_label(void){
+    if(!latency_running())return "Test Lower Latency";
+    return latency_ready()?"End Latency Test":"Cancel Latency Test";
+}
 static int present(const char *relative){
     struct stat s;
     char f[PATH_MAX];
@@ -69,7 +75,7 @@ static int present(const char *relative){
 #define AGENT "Library/LaunchAgents/local.live-airpods-"
 #define GM "./Optional/Live AirPods Game Mode/"
 enum Action { NONE,CHECK,ON,OFF,SETUP,HANDOFF,FINISH,RECOVER,MIC,NOMIC,
-              FILTER,NOFILTER,PERMISSION,REPORT,RESET,REMOVE,HELP,DRIVER,SETTINGS,COUNT };
+              FILTER,NOFILTER,PERMISSION,REPORT,RESET,REMOVE,HELP,DRIVER,SETTINGS,TEST_LOWER,END_LOWER,COUNT };
 enum Status { LOOKING,FRESH,INCOMPLETE,READY,STOPPED,DIRECT,ERROR_STATE };
 static enum Status state=LOOKING;
 static const struct { char *script,*arg;const char *action,*explanation; } commands[COUNT]={
@@ -77,7 +83,7 @@ static const struct { char *script,*arg;const char *action,*explanation; } comma
  [ON]={"./Switch.command","on"},[OFF]={"./Switch.command","off"},
  [SETUP]={"./Install.command",NULL,"Set Up","Stop playback and install BlackHole 2ch first. Leave your Mac input and output on normal devices.\n\nThe menu bar switch and audio services start at login. Allow microphone access for the BlackHole virtual input. During supported screen recordings, Live can switch directly to AirPods.\n\nApprove Game Mode once. This lets games run in Game Mode in the background or outside full screen for everyone on this Mac, even with Relay off. It can slow other apps. Reset Setup restores both settings."},
  [HANDOFF]={"./Handoff.command"},
- [FINISH]={"./Recording.command","restore","Restore","Stop Live playback and the recorder first. This returns Live to normal monitoring."},
+ [FINISH]={"./Recording.command","restore","Restore","Stop Live playback and any recording first. This returns Live to normal monitoring."},
  [RECOVER]={"./Recording.command","recover","Recover","Stop playback and recording. Select the original AirPods. If the relay device contains only those AirPods, restore BlackHole 2ch even if the recording receipt is missing. If the device is gone, preserve the receipt for recovery."},
  [MIC]={"./Microphone.command","enable","Enable","When reconnecting AirPods during a Live session selects their idle microphone, switch the Mac’s default input to its built-in mic. This affects every app."},
  [NOMIC]={"./Microphone.command","disable"},
@@ -119,6 +125,15 @@ static Obj group(Obj parent,const char *name){
 static void divide(Obj menu){SET(menu,"addItem:",N(cls("NSMenuItem"),"separatorItem"));}
 static void settings(void){
     Obj menu=N(O(obj("NSMenu"),"initWithTitle:",str("Settings")),"autorelease");
+    if(state==READY){
+        menuItem(menu,trial_label(),latency_running()?END_LOWER:TEST_LOWER);
+        divide(menu);
+    }
+    if(latency_running()){
+        menuItem(menu,"Release for iPhone",HANDOFF);
+        FN(signed char,Obj,Point,Obj)(menu,sel("popUpMenuPositioningItem:atLocation:inView:"),NULL,(Point){0,-5},gear);
+        return;
+    }
     bool filter=present(ADDON "filter-receipt");
     if(state==READY){
         Obj privacy=group(menu,"Preferences");
@@ -169,6 +184,7 @@ static const char *playback_status(void){
     return waiting;
 }
 static const char *route(void){
+    if(latency_running())return latency_status();
     char path[PATH_MAX],line[640];struct stat st;
     if(snprintf(path,sizeof path,"%slive-airpods-monitor.state",scratch)>=sizeof path)return "Ready for Live";
     int fd=open(path,O_NOFOLLOW|O_NONBLOCK|O_RDONLY|O_CLOEXEC);
@@ -214,7 +230,7 @@ static void paint(void){
     bool on=state==READY,toggle=on||state==STOPPED,wait=busy();
     const char *name=on?"On":state==STOPPED?"Off":state==DIRECT?"Restore audio":
         state==FRESH?"Headphone Relay":state==INCOMPLETE?"Finish setup":state==LOOKING?"Headphone Relay":"Check setup";
-    const char *status=on?route():state==STOPPED?"Live AirPods is silent":state==DIRECT?"Previous recording route found":
+    const char *status=on?route():state==STOPPED?"Live AirPods is silent":state==DIRECT?"Previous audio route found":
         state==FRESH?"Requires BlackHole 2ch":state==INCOMPLETE?"Set up audio and Game Mode":state==LOOKING?"Checking monitoring…":"Open Settings to review the installation";
     if(wait&&job!=CHECK)status=job==OFF?"Turning off…":job==ON?"Turning on…":job==SETUP?"Setting up audio…":"Updating…";
     SET(scene,"setImage:",art[on]);
@@ -267,6 +283,7 @@ static bool start(int op){
     pipeFD=fds[0];child=pid;used=0;answer[0]=0;job=op;paint();return true;
 }
 static void refresh(void){
+    if(latency_running()){paint();return;}
     if(present(RELAY "recording-mode"))state=DIRECT;
     else if(!present(RELAY "installed-by-live-airpods")&&!present(RELAY "Paused.plist")&&
             !present(AGENT "stereo.plist")&&!present(RELAY "Live AirPods.app"))state=FRESH;
@@ -311,6 +328,27 @@ static void pollTask(void){
 static void dispatch(int op){
     if(op<=NONE||op>=COUNT||busy())return;
     if(op==SETTINGS){settings();return;}
+    if(latency_running()){
+        if(op==OFF||op==HANDOFF||op==END_LOWER){
+            if(!after_test||op==OFF)after_test=op;
+            latency_stop();paint();
+        }
+        return;
+    }
+    if(op==TEST_LOWER){
+        char exe[PATH_MAX];
+        if(state!=READY||quitting)return;
+        if(snprintf(exe,sizeof exe,"%s/../../Helpers/RouteGuard",resources)>=sizeof exe||
+           !latency_start(exe,env)){
+            dialog("Couldn’t start the latency test","Reopen Headphone Relay and try again.",NULL);
+            return;
+        }
+        after_test=0;
+        SET(window,"makeKeyAndOrderFront:",NULL);
+        BOOL(app,"activateIgnoringOtherApps:",1);
+        paint();return;
+    }
+    if(op==END_LOWER)return;
     if(op==CHECK){refresh();return;}
     if(op==HELP||op==DRIVER){
         Obj url=op==HELP?O(cls("NSURL"),"fileURLWithPath:",O(str(resources),"stringByAppendingPathComponent:",str("Guide.txt"))):
@@ -324,6 +362,25 @@ static void dispatch(int op){
         op==RESET?"Reset setup?":"Uninstall Headphone Relay?";
     if(commands[op].action&&!dialog(title,commands[op].explanation,commands[op].action))return;
     if(!start(op))dialog("Couldn’t start the change","Reopen Headphone Relay and try again.",NULL);
+}
+
+static void pollLatency(void){
+    if(!latency_running())return;
+    if(quitting)latency_stop();
+    const char *before=latency_status();
+    int result=latency_update();
+    if(!result){
+        if(before!=latency_status())paint();
+        return;
+    }
+    int follow=after_test;after_test=0;
+    if(quitting)return;
+    if(result==-2||(result<0&&!follow)){
+        dialog(result==-2?"Check the audio output":"Latency test ended",
+            result==-2?"Stop playback, then choose Restore in Headphone Relay.":latency_status(),NULL);
+    }
+    if(result!=-2&&(follow==OFF||follow==HANDOFF))dispatch(follow);
+    else refresh();
 }
 
 static Obj imageFile(const char *name){
@@ -348,6 +405,9 @@ static signed char reopenPanel(Obj self,Obj cmd,Obj application,signed char visi
 static void quitPanel(Obj self,Obj cmd,Obj sender){quitting=true;}
 static I terminatePanel(Obj self,Obj cmd,Obj application){
     if(busy()){quitting=true;return 0;}
+    /* The independent guard restores on pipe EOF, including logout.
+       Do not cancel a system restart or enter a nested termination loop. */
+    if(latency_running()){quitting=true;latency_stop();}
     return 1;
 }
 // Opening the status item is always read-only. An explicit button press
@@ -399,6 +459,10 @@ static Obj dockMenu(Obj self,Obj cmd,Obj application){
         Obj item=menuItem(menu,state==READY?"Turn Headphone Relay Off":"Turn Headphone Relay On",state==READY?OFF:ON);
         SET(item,"setAction:",sel("dockSwitch:"));
         BOOL(item,"setEnabled:",!switching&&!quitting&&!busy());
+        if(state==READY){
+            Obj trial=menuItem(menu,trial_label(),latency_running()?END_LOWER:TEST_LOWER);
+            BOOL(trial,"setEnabled:",!switching&&!quitting&&!busy());
+        }
         divide(menu);
     }
     Obj item=menuItem(menu,"Open Headphone Relay…",0);
@@ -496,7 +560,7 @@ static int panel(void){
     reopen=!background;
     Obj mode=str("kCFRunLoopDefaultMode");
     double next=0,verifyAt=0;
-    while(!quitting||busy()){
+    while(!quitting||busy()||latency_running()){
         if(reopen&&!quitting){
             reopen=false;dismissPopover();
             SET(window,"makeKeyAndOrderFront:",NULL);
@@ -505,16 +569,17 @@ static int panel(void){
         }
         Obj turn=N(obj("NSAutoreleasePool"),"init");
         Obj event=FN(Obj,unsigned long,Obj,Obj,signed char)(app,sel("nextEventMatchingMask:untilDate:inMode:dequeue:"),~0UL,
-           FN(Obj,double)(cls("NSDate"),sel("dateWithTimeIntervalSinceNow:"),busy()?.04:.38),mode,1);
+           FN(Obj,double)(cls("NSDate"),sel("dateWithTimeIntervalSinceNow:"),busy()||latency_running()?.055:.38),mode,1);
         if(event)SET(app,"sendEvent:",event);
         if(requested){int action=requested;requested=NONE;dispatch(action);}
         if(busy())pollTask();
+        pollLatency();
         bool visible=FN(signed char)(window,sel("isVisible"))||FN(signed char)(window,sel("isMiniaturized"));
         if(!visible&&wasVisible&&state==FRESH)quitting=true;
         wasVisible=visible;
         visible=visible||popoverShown();
         double now=FN(double)(cls("NSDate"),sel("timeIntervalSinceReferenceDate"));
-        if(!busy()&&!quitting&&now>next){
+        if(!busy()&&!quitting&&!latency_running()&&now>next){
             if(!visible&&!present(RELAY "installed-by-live-airpods")&&state!=FRESH)quitting=true;
             next=now+(visible?1:3);
             if(state==READY){
