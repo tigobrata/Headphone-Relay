@@ -1,4 +1,4 @@
-# Security and support · Headphone Relay Universal 0.4.0 experimental
+# Security and support · Headphone Relay Universal 0.4.0 experimental · build 40.1
 
 Use this preview on a clean test Mac. It shares BlackHole and Mac-wide Game Mode preferences with the stable Ableton version. Avoid installing both versions together. [Check the included versions](RELEASE.md#versions-in-this-download).
 
@@ -12,7 +12,7 @@ Use **Uninstall Headphone Relay Universal** from this ZIP. It is ad hoc signed, 
 
 ## Report a problem
 
-For ordinary setup or playback problems, use a GitHub issue. Include only the app version, macOS version, source app version, buffer size, sample rate and short steps to reproduce.
+For ordinary setup or playback problems, use a GitHub issue. Include only the app version and build from About, macOS version, source app version, buffer size, sample rate and short steps to reproduce.
 
 For a potential security problem, use **Security → Report a vulnerability** if the repository offers it. Otherwise open an issue titled **Private contact requested** without including details and wait for a private channel. Never publish exploit details, audio, project files, personal paths, device identifiers, passwords, signing material or complete logs. There is no guaranteed response time.
 

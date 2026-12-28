@@ -19,7 +19,7 @@ body:
   - type: input
     id: versions
     attributes:
-      label: Relay version, macOS version and source app
+      label: Relay version and build from About, macOS version and source app
     validations:
       required: true
   - type: dropdown

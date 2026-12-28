@@ -10,6 +10,10 @@ Select **Headphone Relay** as the stereo output in an app. With the AirPods sele
 
 **Test on a clean installation.** Keep 0.3.6 if you rely on it. The preview has its own app, device and helpers, but both versions need BlackHole and the same Mac-wide Game Mode settings. The preview refuses to take over an earlier installation. Avoid running or installing both on one Mac.
 
+**0.4.0 · Experimental · build 40.1.** Click the version below the switch or choose **About** in the app menu or Settings to see the exact build.
+
+<img src="docs/monitoring.png" width="356" alt="Headphone Relay 0.4.0 showing the Experimental label underneath the switch">
+
 ## Try it
 
 1. Install [BlackHole 2ch](https://existential.audio/blackhole/) and reserve it for this test. Leave the Mac’s output on the AirPods. Keep BlackHole and Headphone Relay out of the system defaults.
@@ -47,7 +51,7 @@ A supported 48 kHz system recording may temporarily move playback to a single di
 SHA-256 for the experimental ZIP
 
 ```text
-53a8b741a02a8b331a4665e199240b7891b8fdda7fde6e95422ff9b1e62e00cc
+af84de61eed40986b3c0bbdc3918887bc7ac1c3f70eb3ab00d5a4c75a59e7fc1
 ```
 
 ## Uninstall

@@ -4,7 +4,9 @@
 
 ## 0.4.0 · Experimental universal preview
 
-- The refreshed ZIP includes **Uninstall Headphone Relay Universal**. Its checksum changed because it includes the companion. All 42 files in the listening app are unchanged.
+- **Build 40.1** shows the release channel and version below the switch. Click it to open the native About window. The audio components are unchanged. Keep the uninstaller from the same ZIP.
+
+- The earlier packaging update added **Uninstall Headphone Relay Universal**. That packaging update left the 42 files in the listening app unchanged.
 
 - Follow one identifiable app using the dedicated Headphone Relay output. Optionally limit playback to a specific app in Settings.
 - Apply editing grace to the source app and bind recording transitions to the original process. Keep the existing buffer target.
@@ -19,9 +21,13 @@
 
 ## 0.3.7 · Experimental lower latency
 
+- **Build 37.1** shows the release channel and version below the switch. Click it to open the native About window. The audio components are unchanged. Keep the uninstaller from the same ZIP.
+
 [Lower-latency branch](https://github.com/tigobrata/Headphone-Relay/tree/experimental-lower-latency) · Tests a shorter route for Ableton Live without reducing the 512-sample buffer. BlackHole remains required for normal monitoring and recovery. No verified key-to-ear improvement yet.
 
 ## 0.3.6 · Latest stable for Ableton Live
+
+- **Build 36.1** shows the release channel and version below the switch. Click it to open the native About window. The audio components are unchanged. Keep the uninstaller from the same ZIP.
 
 - Clicking the menu bar icon opens a small row with the app name, current state and On/Off switch. Opening and dismissing it leaves playback alone. The Dock controls remain available.
 - Added the Mac ZIP to the repository file list and documented the timing tests. The estimate on one Mac was about 171 ms directly and 72 ms with the relay after Game Mode settled. The 30 ms reading covered the Bluetooth portion alone.

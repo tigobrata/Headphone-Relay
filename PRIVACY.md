@@ -1,4 +1,4 @@
-# Privacy · Headphone Relay Universal 0.4.0 experimental
+# Privacy · Headphone Relay Universal 0.4.0 experimental · build 40.1
 
 Automatic selection checks the app sending audio to the dedicated output. You can restrict it to one app in Settings. See [component versions](RELEASE.md#versions-in-this-download).
 

@@ -1,5 +1,7 @@
 Headphone Relay Universal    /    0.4.0 experimental
 
+Your version and release channel appear below the switch. Click that line or choose About from the app menu or Settings to see the build number.
+
 INSTALL
 
 This is a test build for a clean installation. Keep your current relay if you rely on it. The preview has separate helpers and a separate output. It still shares BlackHole and the Mac’s Game Mode settings, so it refuses an existing stable installation. Do not try to run both. To test on a clean Mac, unzip Headphone Relay Universal and move it to Applications.
