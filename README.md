@@ -2,7 +2,7 @@
 
 [**Download the experimental Mac app and uninstaller**](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/experimental-unified/Headphone-Relay-0.5.0-experimental-with-Uninstaller-macOS.zip) · [Setup](#set-up-once) · [FAQ](https://github.com/tigobrata/Headphone-Relay/blob/main/FAQ.md) · [Uninstall](#uninstall) · [Tests](RELEASE.md) · [Version history](CHANGELOG.md)
 
-Choose your AirPods in Mac Sound. Turn on Headphone Relay once. It asks macOS for Game Mode across apps to reduce Bluetooth delay, even through pauses. Close the window and keep listening. Click the headphones in the menu bar whenever you want the switch.
+Choose your AirPods in Mac Sound. Turn on Headphone Relay once. It asks macOS for Game Mode across apps to reduce Bluetooth delay, even through pauses. Close the window and keep listening.
 
 **Experimental · build 50.2.** [0.3.6 remains the latest stable download](https://github.com/tigobrata/Headphone-Relay/tree/main). This preview keeps the 37.17 audio engine. Choose **About** to check your build.
 
@@ -15,6 +15,10 @@ You’ll need AirPods and an Apple silicon Mac running macOS 15 or later. Hardwa
 3. Review the one-time Game Mode approval. Choose **Done** and play audio as usual.
 
 **That’s it for everyday listening.** No BlackHole, microphone access or Ableton installation is needed. You can optionally [hide Game Mode banners](#hide-game-mode-banners).
+
+To open the switch, click the **headphones** or **muted speaker** in the menu bar. Click the switch on the right to turn Relay off or back on.
+
+<img src="docs/menu-bar-switch.png" width="288" alt="The headphones icon opens the On switch. The muted speaker icon opens the Off switch.">
 
 **What you’re approving** — Two Mac-wide settings let other games use Game Mode without focus or full screen, even while Relay is off. Game Mode can slow background work. **Settings → Maintenance → Reset Setup** restores the original values. [Battery estimates](https://github.com/tigobrata/Headphone-Relay/blob/main/FAQ.md#what-would-that-mean-over-a-workday)
 
@@ -49,7 +53,11 @@ For silent iPhone handoff and supported screen recordings, add the dedicated **L
 
 ## Settings
 
-Leave **Operating Mode** on **Automatic** for the full experience. Use the other modes only if you want to limit what Relay does.
+Open the gear menu and choose **Operating Mode**. The checkmark shows your current mode. New installs start in **Automatic**.
+
+<img src="docs/operating-mode-50.2.png" width="398" alt="Preview settings before Ableton setup. Operating Mode shows Automatic checked, Ableton Only and Universal Only. Set Up Ableton and Hide Game Mode banners appear in the gear menu.">
+
+**Set Up Ableton** appears here until you add the dedicated Live output.
 
 | Operating Mode | What happens when Relay is on |
 | --- | --- |
@@ -73,7 +81,7 @@ Choose **Live AirPods** once in Ableton Live. When your AirPods switch to your i
 
 ## Normal monitoring
 
-Click the headphones in the menu bar and use the switch inside. Right-click the Dock icon for the same On/Off switch.
+If the menu bar icon is hidden, right-click Headphone Relay in the Dock for the same On/Off choice.
 
 **On** keeps your selected mode active across logins. The standard route can keep the stream active for up to 30 seconds while you edit in Live. A headset call takes priority.
 
