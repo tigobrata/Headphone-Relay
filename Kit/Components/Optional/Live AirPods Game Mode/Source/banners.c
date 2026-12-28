@@ -1,4 +1,4 @@
-/* Optional, per-user. Watch actual Game Mode transitions for all apps while
+/* Optional, per-user. Watch mode changes and new Notification Center windows while
    Relay is on. Only invoke Close for a matching Notification Center banner.
    Never press the default action, send input or persist notification text. */
 #include <unistd.h>
@@ -105,6 +105,76 @@ static bool allowed(Window w,double at,int owner,int nc,int signal){
     return w.owner>1&&w.owner==owner&&w.nc>1&&w.nc==nc&&w.on==signal&&
         (signal==1||signal==0)&&at<w.until;
 }
+/* Window events cover banners that arrive late or without a new mode edge.
+   Do no traversal in the callback. A new event alone cannot authorize Close. */
+typedef void (*AXCallback)(Ref,Ref,Ref,void*);
+typedef void (*FDCallback)(Ref,unsigned long,void*);
+static Ref observer,observerSource,currentLoop;
+static int observerPID;
+static bool windowEvent,modeEvent;
+static void (*addSource)(Ref,Ref,Ref),(*removeSource)(Ref,Ref,Ref);
+static void (*enableFD)(Ref,unsigned long);
+static void opened(Ref sender,Ref element,Ref name,void *context){
+    if(sender&&sender==observer)windowEvent=true;
+}
+static void signaled(Ref sender,unsigned long mask,void *context){modeEvent=true;}
+static bool sources(void){
+    Ref (*current)(void)=dlsym(RTLD_DEFAULT,"CFRunLoopGetCurrent");
+    addSource=dlsym(RTLD_DEFAULT,"CFRunLoopAddSource");
+    removeSource=dlsym(RTLD_DEFAULT,"CFRunLoopRemoveSource");
+    return current&&addSource&&removeSource&&(currentLoop=current());
+}
+static Ref monitorFD(int fd){
+    Ref (*wrap)(Ref,int,unsigned char,FDCallback,void*)=dlsym(RTLD_DEFAULT,"CFFileDescriptorCreate");
+    Ref (*create)(Ref,Ref,long)=dlsym(RTLD_DEFAULT,"CFFileDescriptorCreateRunLoopSource");
+    enableFD=dlsym(RTLD_DEFAULT,"CFFileDescriptorEnableCallBacks");
+    if(fd<0||!currentLoop||!wrap||!create||!enableFD)return NULL;
+    Ref port=wrap(NULL,fd,0,signaled,NULL);
+    if(!port)return NULL;
+    Ref src=create(NULL,port,0);
+    if(!src){drop(port);return NULL;}
+    addSource(currentLoop,src,*defaultMode);drop(src);
+    enableFD(port,1);
+    return port;
+}
+static void detach(void){
+    if(observerSource)removeSource(currentLoop,observerSource,*defaultMode);
+    if(observer)drop(observer);
+    observer=NULL;observerSource=NULL;observerPID=0;windowEvent=false;
+}
+static bool attach(int nc){
+    if(nc>1&&nc==observerPID)return true;
+    detach();
+    if(!currentLoop||!trusted()||!same(nc,centerPath))return false;
+    int (*create)(int,AXCallback,Ref*)=dlsym(RTLD_DEFAULT,"AXObserverCreate");
+    int (*subscribe)(Ref,Ref,Ref,void*)=dlsym(RTLD_DEFAULT,"AXObserverAddNotification");
+    Ref (*source)(Ref)=dlsym(RTLD_DEFAULT,"AXObserverGetRunLoopSource");
+    if(!create||!subscribe||!source||create(nc,opened,&observer)||!observer)return false;
+    Ref app=makeAX(nc);
+    if(!app){detach();return false;}
+    limitAX(app,.075f);
+    bool ok=subscribe(observer,app,str("AXWindowCreated"),NULL)==0;
+    if(!subscribe(observer,app,str("AXCreated"),NULL))ok=true;
+    drop(app);
+    if(!ok||!(observerSource=source(observer))){detach();return false;}
+    addSource(currentLoop,observerSource,*defaultMode);observerPID=nc;
+    return true;
+}
+/* Do not transfer a pending operation across an owner, process or mode change. */
+static Window observe(Window w,double at,int owner,int nc,int signal,bool edge,bool openedNow){
+    if(owner<=1||nc<=1||(signal!=0&&signal!=1))return (Window){0};
+    if(!allowed(w,at,owner,nc,signal))w=(Window){0};
+    if(edge||openedNow){
+        double end=at+(edge?4.25:.35);
+        if(!w.owner||w.until<end)w=(Window){owner,nc,signal,end};
+    }
+    return w;
+}
+/* AXCreated and AXWindowCreated can both arrive during the close animation.
+   Never perform a second Close for those events. A fresh edge takes priority. */
+static bool search_event(bool edge,bool incoming,double at,double closedUntil){
+    return edge||(incoming&&at>=closedUntil);
+}
 static Ref attr(Ref x,const char *key){
     Ref value=NULL;return copyAX(x,str(key),&value)?NULL:value;
 }
@@ -124,11 +194,6 @@ static bool close_action(const char *a){
 }
 static bool banner(Ref e,int on){
     if(!eq(e,"AXSubrole","AXNotificationCenterBanner"))return false;
-    Ref d=attr(e,"AXDescription");if(!d)return false;
-    const char *description=utf(d);
-    bool prefix=(!strncmp(description,"Game Mode",9) && strstr(description+9,"Game Mode"))||
-        (!strncmp(description,"Modo de jogo",12)&&strstr(description+12,"Modo de jogo"));
-    drop(d);if(!prefix)return false;
     Ref ch=attr(e,"AXChildren");if(!ch)return false;
     bool matched=false;
     if(typeID(ch)==arrayType()&&count(ch)>=1){
@@ -138,7 +203,12 @@ static bool banner(Ref e,int on){
             if(v){matched=title_ok(utf(v),on);drop(v);}
         }
     }
-    drop(ch);return matched;
+    drop(ch);if(!matched)return false;
+    Ref d=attr(e,"AXDescription");if(!d)return false;
+    const char *description=utf(d);
+    bool prefix=!strncmp(description,"Game Mode, Game Mode",20)||
+        !strncmp(description,"Modo de jogo, Modo de jogo",26);
+    drop(d);return prefix;
 }
 static int close_one(Ref e,int on){
     Ref acts=NULL;
@@ -209,40 +279,58 @@ int main(int argc,char **argv){
         sleep(1);
     }
     if(ftruncate(lock,0)==0)dprintf(lock,"%d\n",getpid());
-    /* Listen to the mode signal, never to the notification database.
-       Skip anything already visible at startup. No AX traversal at idle.
-       A periodic read covers missed notifications and macOS sleep. */
+    /* Both subscriptions use this thread. When AX events are unavailable,
+       retain the independent mode-edge fallback. No notification history,
+       window enumeration or title scanning on the periodic health check. */
     int fd=-1,notice=-1;
     if(notify_register_file_descriptor(modeKey,&fd,0,&notice))fd=-1;
-    int last=mode();
+    if(fd>=0&&fcntl(fd,F_SETFL,O_NONBLOCK)<0)fd=-1;
+    sources();
+    Ref port=monitorFD(fd);
+    int last=mode(),nc=0,previous=0;
+    double checkAt=0,nextScan=0,closedUntil=0;
     for(;;){
-        int duration=window.owner?45:fd>=0?8000:450;
-        struct pollfd item={.fd=fd,.events=POLLIN};
-        int r=poll(&item,fd>=0?1:0,duration);
-        if(r<0){if(errno==EINTR)continue;return 6;}
-        if(r>0){
-            int event;
-            if(!(item.revents&POLLIN)||read(fd,&event,sizeof event)!=sizeof event)return 6;
-        }
-        int next=mode();
-        if(next!=last){
-            window=(Window){0};
-            if(transition(last,next)){
-                int owner=active_watcher();
-                if(owner&&trusted())window=(Window){owner,0,next,now()+4.25};
-            }
-            last=next;
-        }
-        if(!window.owner)continue;
-        if(now()>=window.until||window.owner!=active_watcher()||!trusted()){
-            window=(Window){0};continue;
-        }
         p=pool();
-        if(!window.nc)window.nc=center();
-        if(window.nc){
-            if(!same(window.nc,centerPath)||scan(window.nc,next,1))window=(Window){0};
+        double at=now();
+        if(at>=checkAt){
+            if(!trusted()){detach();drain(p);return 3;}
+            nc=center();attach(nc);checkAt=at+3.;
+        }
+        if(modeEvent){
+            modeEvent=false;
+            int event;
+            if(fd>=0){
+                ssize_t n=read(fd,&event,sizeof event);
+                if(n<0&&(errno==EAGAIN||errno==EINTR))n=sizeof event;
+                if(n!=sizeof event){drain(p);return 6;}
+                if(port)enableFD(port,1);
+            }
+        }
+        int next=mode(),owner=active_watcher();
+        bool edge=transition(last,next)||(owner&&owner!=previous&&next==1);
+        bool incoming=windowEvent;windowEvent=false;
+        if((edge||incoming||window.owner)&&!same(nc,centerPath)){
+            nc=center();attach(nc);
+        }
+        last=next;previous=owner;
+        if(edge)closedUntil=0;
+        window=observe(window,now(),owner,nc,next,edge,
+                       search_event(edge,incoming,now(),closedUntil));
+        if(window.owner&&now()>=nextScan){
+            int result=trusted()&&same(nc,centerPath)?scan(nc,next,1):0;
+            /* Retry a transient AX failure on the same verified window.
+               A successful close ends this search immediately. */
+            if(result>0){window=(Window){0};closedUntil=now()+.7;}
+            nextScan=now()+(result<0?.12:.035);
         }
         drain(p);
+        double delay=window.owner?.035:port?1.5:.25;
+        if(window.owner||port||observer){
+            Ref turn=pool();
+            int result=runLoop(*defaultMode,delay,1);
+            drain(turn);
+            if(result==1||result==2)usleep(35000);
+        }else usleep(250000);
     }
 }
 #endif

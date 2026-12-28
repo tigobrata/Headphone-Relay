@@ -114,10 +114,11 @@ elif here "$agent" || here "$parked" || here "$app" || loaded; then
 else
     base=0
 fi
-if here "$pref"; then
-    plain "$pref" && [[ ! -s $pref && "$(/usr/bin/stat -f %Lp "$pref")" == 600 ]] ||
-        err 'prefer-internal-mic is not the expected empty private file. Nothing was removed. Review it, then run Uninstall again.'
-fi
+choices=("$pref" "$dir/lower-latency.enabled" "$dir/universal.enabled")
+choiceok(){ plain "$1" && [[ ! -s $1 && "$(/usr/bin/stat -f %Lp "$1")" == 600 ]]; }
+for option in "${choices[@]}"; do
+    if here "$option"; then choiceok "$option" || err 'Unexpected audio preference. Nothing was removed.'; fi
+done
 if here "$pause"; then
     plain "$pause" && [[ "$(/usr/bin/stat -f %z "$pause")" == 6  ]] && print -r -- pause | /usr/bin/cmp -s - "$pause" ||
         err 'An unrecognized handoff pause file is in the temporary folder. Nothing was removed.'
@@ -162,7 +163,9 @@ if (( rmout )); then
     "$srcexe" --remove-output ||
         err 'The monitor is off, but the Live AirPods output could not be removed. Run Uninstall again.' 1
 fi
-if here "$pref"; then /bin/unlink "$pref" || err 'The monitor is off. Could not clear prefer-internal-mic. Run Uninstall again.' 1; fi
+for option in "${choices[@]}"; do
+    if here "$option"; then choiceok "$option" && /bin/unlink "$option" || err 'Could not clear audio preferences. Run Uninstall again.' 1; fi
+done
 bk=''
 if (( base )); then
     bk=$(/usr/bin/mktemp -d "${tmp}LiveAirPods-removed.XXXXXXXX") || err 'The monitor is off. Could not create a backup folder. Run Uninstall again.' 1

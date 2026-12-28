@@ -5,7 +5,7 @@ setopt pipefail
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 umask 077
 cd "${0:A:h}"
-[[ $EUID -ne 0 && $# == 1 && ( $1 == enable || $1 == remove || $1 == check ) ]] || exit 2
+[[ $EUID -ne 0 && $# == 1 && ( $1 == enable || $1 == repair || $1 == remove || $1 == check ) ]] || exit 2
 label=local.live-airpods-banner-filter
 domain=gui/$(id -u)
 svc="$domain/$label"
@@ -88,6 +88,13 @@ fi
 /bin/launchctl print "$domain/local.live-airpods-game-mode" >/dev/null || fail 'The Game Mode observer is unavailable.'
 print -r -- '@BANNER@  Live Banner Filter.app/Contents/MacOS/BannerGuard' | /usr/bin/shasum -a 256 -c - >/dev/null || fail 'Unexpected filter executable.'
 /usr/bin/codesign --verify --strict 'Live Banner Filter.app'
+# Only an explicitly approved setup action may replace a receipted older filter.
+# Keep the existing filter intact on an unrecognized/partial installation.
+if [[ $1 == repair && -e "$receipt" ]] && ! /usr/bin/cmp -s "$exe" 'Live Banner Filter.app/Contents/MacOS/BannerGuard'; then
+    valid && [[ "$(/usr/bin/plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" == local.live-airpods-banner-filter ]] ||
+        fail 'The installed filter differs from its receipt. Preserved.'
+    /bin/zsh -f ./Filter.zsh remove >/dev/null || fail 'Could not retire the old filter. Check the existing installation.'
+fi
 if [[ -e "$app" || -e "$agent" || -e "$receipt" ]] || loaded; then
     valid && /usr/bin/cmp -s "$exe" 'Live Banner Filter.app/Contents/MacOS/BannerGuard' ||
       fail 'An existing filter or login item differs. Preserved.'
@@ -122,7 +129,7 @@ if loaded; then /bin/launchctl bootout "$svc"; fi
 /bin/sleep 1
 if ! ready; then
     /usr/bin/open -n -g "$app" --args --request
-    print 'In System Settings > Privacy & Security > Accessibility, allow Live Banner Filter. It will wait up to ten minutes, then stop until the next login or retry.'
+    print 'Allow Live Banner Filter in System Settings → Privacy & Security → Accessibility. Only this helper needs access. If the checkmark is still missing after approval, choose Set Up Banner Filter again. The helper waits for ten minutes.'
 else
     print 'Live Banner Filter is active.'
 fi

@@ -56,16 +56,18 @@ print(f"Verified {release}, four bundle versions, uninstaller, download checksum
 
 # Only an explicit promotion can make a new version the default download.
 channel = "main" if release == stable else (
-    "experimental-universal" if "Universal" in package.name else "experimental-lower-latency")
+    "experimental-universal" if "Universal" in package.name else "experimental-unified")
 check((channel != "main") == ("-experimental-" in package.name), "Wrong ZIP channel")
 check(f"/{channel}/{package.name}" in readme, "Wrong branch in download URL")
 first = "\n".join(readme.splitlines()[:8]).lower()
 check(("latest stable" if channel == "main" else "experimental") in first, "Label the download channel")
 check(f"{stable} · Latest stable" in read("CHANGELOG.md"), "Check stable release history")
 if channel == "main":
-    for branch in ("experimental-universal", "experimental-lower-latency"):
+    for branch in ("experimental-universal", "experimental-unified"):
         check(f"/tree/{branch}" in readme, f"Missing experimental branch {branch}")
-if channel == "experimental-lower-latency":
+if channel == "experimental-unified":
+    check("automatic_allowed()" in read("Kit/Components/Source/Launcher.c"), "Missing Live route preference gate")
+    check("sync_universal" in read("Kit/Components/Source/choices.h"), "Missing Universal release gate")
     with zipfile.ZipFile(package) as archive:
         guard = archive.getinfo("Headphone Relay.app/Contents/Helpers/RouteGuard")
         check(guard.external_attr >> 16 & 0o111, "Guard missing or not executable")
@@ -88,8 +90,8 @@ if channel == "experimental-lower-latency":
         observer = archive.getinfo(kit + gm + "Payload/Watcher")
         check(observer.external_attr >> 16 & 0o111, "Game Mode observer is not executable")
         panel_image = archive.read("Headphone Relay.app/Contents/MacOS/LiveAirPodsSetup")
-        check(b"Force Game Mode*" in panel_image and b"* Stays on through pauses." in panel_image and "Force Game Mode" in readme,
-              "Missing the manual choice or its documentation")
+        check(b"Universal*" in panel_image and b"Lower Latency" in panel_image and "Universal" in readme,
+              "Missing the global option or its documentation")
         check(all(b"live-audio-gm.manual" in code for code in (panel_image, archive.read(observer))),
               "Panel and observer must both implement the manual request")
         check(b" exclusive=" in archive.read(mon) and b" exclusive=" in archive.read(observer),
@@ -101,10 +103,10 @@ if channel == "experimental-lower-latency":
             script = archive.read(kit + name)
             check(digest in script and b"@WATCHER@" not in script,
                   f"{name} must verify the bundled Game Mode observer")
-    check("✓ Lower latency" in readme and "Standard audio" in readme and "**Off**" in readme,
+    check("Lower latency active" in readme and "Standard audio" in readme and "**Off**" in readme,
           "Document the automatic route, fallback and exit")
     ui = read("Kit/Components/Source/Launcher.c")
-    check("automatic_due()" in ui and "lowerRow(menu)" in ui and "latency_ready()" in ui,
+    check("automatic_due()" in ui and "lowerRow(live)" in ui and "choiceRows(menu)" in ui and "latency_ready()" in ui,
           "Automatic activation and verified status must be available")
     for title in ("Test Lower Latency", "End Latency Test", "Latency test ended"):
         check(all(title not in text for text in (ui, readme, read("Kit/Guide.txt"))),

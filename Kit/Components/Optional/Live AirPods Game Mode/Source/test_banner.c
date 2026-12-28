@@ -27,5 +27,30 @@ int main(void){
         assert(!allowed(w,79.8,43,66,on)&&!allowed(w,79.8,42,67,on));
         assert(!allowed(w,79.8,42,66,!on)&&!allowed(w,79.8,42,66,-1));
     }
+    for(int on=0;on<=1;on++){
+        Window w=observe((Window){0},0,44,55,on,false,false);
+        assert(!w.owner);
+        w=observe(w,1,44,55,on,true,false);
+        assert(w.until==5.25);
+        w=observe(w,2,44,55,on,false,true);
+        assert(w.until==5.25);
+        w=observe(w,6,44,55,on,false,false);
+        assert(!w.owner);
+        w=observe(w,7,44,55,on,false,true);
+        assert(allowed(w,7.2,44,55,on)&&!allowed(w,7.4,44,55,on));
+        assert(!observe(w,7.1,44,67,on,false,false).owner);
+        assert(!observe(w,7.1,45,55,on,false,false).owner);
+        assert(!observe(w,7.1,0,55,on,true,true).owner);
+        assert(!observe(w,7.1,44,55,-1,true,true).owner);
+        assert(!observe(w,7.1,44,55,!on,false,false).owner);
+    }
+    observer=(Ref)123;
+    opened((Ref)22,NULL,NULL,NULL);assert(!windowEvent);
+    opened(observer,NULL,NULL,NULL);assert(windowEvent);
+    observer=NULL;
+    assert(!search_event(false,true,1.047,1.7));
+    assert(search_event(true,true,1.048,1.7));
+    assert(search_event(false,true,1.7,1.7));
+    assert(!search_event(false,false,1.8,1.7));
     puts("PASS • both mode edges across apps, fresh observer, same center, bounded window, no unrelated title or default action");
 }

@@ -39,13 +39,23 @@ esac
 ''')
     f.chmod(0o755)
     run('remove')
-    run();run()
+    run();run();run('repair')
     assert receipt.is_file() and loaded.exists() and exe.exists()
     assert 'all apps' in run('check')
     saved=exe.read_bytes()
+    if len(sys.argv)==3:
+        prior=Path(sys.argv[2])/'Optional/Live AirPods Game Mode/Payload/Live Banner Filter.app'
+        shutil.rmtree(app)
+        shutil.copytree(prior,app)
+        assert exe.read_bytes()!=saved
+        receipt.write_bytes(sp.check_output(['/usr/bin/shasum','-a','256',exe,agent]))
+        run('enable',True)
+        run('repair')
+        assert exe.read_bytes()==saved and loaded.exists() and 'all apps' in run('check')
+        print('PASS explicit upgrade of older filter and check of new helper')
     exe.write_bytes(b'other filter')
     assert 'older or different' in run('check')
-    run('enable',True)
+    run('enable',True);run('repair',True)
     assert exe.read_bytes()==b'other filter'
     exe.write_bytes(saved)
     assert 'all apps' in run('check')

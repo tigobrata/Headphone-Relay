@@ -259,6 +259,13 @@ esac''')
     print('PASS • fresh, no driver, parked retry, repeated On and Off, cancellation, failed bootstrap and recovery')
     pref.write_text('changed');call('Uninstall',fail=True);verify(True);pref.unlink()
     pref.symlink_to(saved/'marker');call('Uninstall',fail=True);verify(True);pref.unlink()
+    options=[d/'universal.enabled',d/'lower-latency.enabled']
+    for choice in options:
+        choice.symlink_to(saved/'marker')
+        call('Uninstall',fail=True);verify(True);choice.unlink()
+        choice.write_text('foreign')
+        call('Uninstall',fail=True);verify(True);choice.unlink()
+        choice.touch(mode=0o600)
     pause.write_text('bad!!!');call('Uninstall',fail=True);verify(True);pause.unlink()
     orig=receipt.read_bytes();receipt.write_bytes(b'changed')
     call('Manage','off',fail=True);call('Uninstall',fail=True)
@@ -275,6 +282,7 @@ esac''')
     assert marker.exists() and addon.exists()
     marker.write_text('local.live-airpods-game-mode\nlocal.live-airpods-banner-filter\n')
     call('Uninstall',scenario='missing')
+    assert not any(f.exists() for f in options)
     assert not sw.exists() and (home/'enabled-addons').read_text().splitlines()==[
         f'gui/{os.getuid()}/local.live-airpods-game-mode',f'gui/{os.getuid()}/local.live-airpods-banner-filter']
     print('PASS • removal clears only recorded pauses and preserves an unknown switch record')

@@ -71,7 +71,7 @@ static int present(const char *relative){
 #define AGENT "Library/LaunchAgents/local.live-airpods-"
 #define GM "./Optional/Live AirPods Game Mode/"
 enum Action { NONE,CHECK,ON,OFF,SETUP,HANDOFF,FINISH,RECOVER,MIC,NOMIC,
-              FILTER,NOFILTER,PERMISSION,REPORT,RESET,REMOVE,HELP,DRIVER,SETTINGS,COUNT };
+              FILTER,NOFILTER,PERMISSION,REPORT,RESET,REMOVE,HELP,DRIVER,SETTINGS,STANDARD,SHORTER,GLOBAL_ON,GLOBAL_OFF,COUNT };
 enum Status { LOOKING,FRESH,INCOMPLETE,READY,STOPPED,DIRECT,ERROR_STATE };
 static enum Status state=LOOKING;
 #include "automatic_ui.h" /* supplies automatic_due() and automatic_reset() */
@@ -94,7 +94,7 @@ static const struct { char *script,*arg;const char *action,*explanation; } comma
  [RECOVER]={"./Recording.command","recover","Recover","Stop playback and recording. Select the original AirPods. If the relay device contains only those AirPods, restore BlackHole 2ch even if the recording receipt is missing. If the device is gone, preserve the receipt for recovery."},
  [MIC]={"./Microphone.command","enable","Enable","When reconnecting AirPods during a Live session selects their idle microphone, switch the Mac’s default input to its built-in mic. This affects every app."},
  [NOMIC]={"./Microphone.command","disable"},
- [FILTER]={GM "Payload/Filter.zsh","enable","Enable","While Relay is on, Live Banner Filter tries to close Game Mode alerts for every app, including games. Banners may flash or stay visible. This requires broad Accessibility access. Audio works without it."},
+ [FILTER]={GM "Payload/Filter.zsh","repair","Enable","This installs or updates the optional helper. While Relay is on, Live Banner Filter checks Notification Center for Game Mode alerts in all apps, including games, and tries to close them. Banners may flash or stay visible. This requires broad Accessibility access. Audio works without it."},
  [NOFILTER]={GM "Payload/Filter.zsh","remove","Remove","Stop and remove Live Banner Filter. Revoke its permission under Privacy & Security → Accessibility."},
  [PERMISSION]={GM "Payload/Filter.zsh","check"},
  [REPORT]={"./Status.command"},
@@ -107,6 +107,7 @@ static int job,pipeFD=-1;
 static size_t used;
 static char answer[8192];
 static bool busy(void){return child>0;}
+#include "choices.h"
 static bool dialog(const char *title,const char *body,const char *button){
     Obj alert=N(obj("NSAlert"),"init");
     SET(alert,"setMessageText:",str(title));
@@ -132,36 +133,45 @@ static Obj group(Obj parent,const char *name){
 static void divide(Obj menu){SET(menu,"addItem:",N(cls("NSMenuItem"),"separatorItem"));}
 /* Disabled status row with no action. The checkmark appears only while active. */
 static Obj lowerRow(Obj menu){
-    Obj item=menuItem(menu,latency_ready()?"Lower latency*":lower_label(),0);
+    Obj item=menuItem(menu,latency_ready()?"Lower latency active":lower_label(),0);
     BOOL(item,"setEnabled:",0);
     NUM(item,"setState:",latency_ready());
     return item;
 }
-/* One checkable request and, while checked, one short disabled status row.
-   The check shows only the explicit request. It never routes or lowers audio. */
-static int manualAsk;
-static void forceGame(Obj self,Obj cmd,Obj sender){
-    /* Use the intent shown to the user. If the file vanishes while
-       the menu is open, an uncheck must never start a new session. */
-    if(!quitting&&!requested&&!manualAsk)
-        manualAsk=FN(I)(sender,sel("tag"))==1?-1:1;
+/* Checked preferences are independent of verified route and policy state.
+   Menu actions carry the desired value so a stale click cannot invert it. */
+static void choiceRows(Obj menu){
+    Obj live=group(menu,"Ableton Live");
+    NUM(menuItem(live,"Standard",STANDARD),"setState:",!useShort);
+    NUM(menuItem(live,"Lower Latency",SHORTER),"setState:",useShort);
+    if(state==READY){divide(live);lowerRow(live);}
+    Obj item=menuItem(menu,"Universal*",universal?GLOBAL_OFF:GLOBAL_ON);
+    NUM(item,"setState:",universal);
+    SET(item,"setToolTip:",str("Keep Game Mode requested for stereo AirPods in any app, even during pauses. Leave AirPods selected in Mac Sound."));
+    if(universal&&state==READY){
+        const char *status=on_handoff()?"Paused for iPhone":manual_enabled()?manual_status():"Waiting for Game Mode helper";
+        Obj row=menuItem(menu,status,0);
+        BOOL(row,"setEnabled:",0);NUM(row,"setIndentationLevel:",1);
+    }
 }
-static void manualRows(Obj menu){
-    bool on=manual_enabled();
-    Obj item=menuItem(menu,"Force Game Mode*",0);
-    SET(item,"setToolTip:",str("With stereo AirPods selected, keep Game Mode on even during silence. Clears on Off, Release for iPhone or Quit. Background apps may slow down."));
-    SET(item,"setTarget:",target);SET(item,"setAction:",sel("forceGame:"));
-    NUM(item,"setTag:",on?1:2);NUM(item,"setState:",on);
-    BOOL(item,"setEnabled:",on||(!busy()&&!switching&&!quitting&&!after_lower));
-    if(!on)return;
-    Obj row=menuItem(menu,manual_status(),0);
-    BOOL(row,"setEnabled:",0);NUM(row,"setIndentationLevel:",1);
-}
-static void manualToggle(int intent){
-    if(intent<0){manual_disable();return;}
-    if(quitting||busy()||switching||after_lower||state!=READY||manual_enabled())return;
-    if(!manual_enable())dialog("Force Game Mode is unavailable",
-        "Check that this build is set up and Headphone Relay is on. Then try again.",NULL);
+static void choosePlayback(int op){
+    if(quitting||busy()||switching||after_lower||(state!=READY&&state!=STOPPED))return;
+    bool global=op==GLOBAL_ON||op==GLOBAL_OFF;
+    bool wanted=op==GLOBAL_ON||op==SHORTER;
+    if(!global&&op!=STANDARD&&op!=SHORTER)return;
+    if((global?universal:useShort)==wanted)return;
+    if(op==STANDARD&&latency_running()&&!latency_restoring()&&
+       !dialog("Return to standard audio?","Changing the Live route can briefly interrupt playback. Pause Live first.","Use Standard"))return;
+    if(!save_choice(global?UNIVERSAL:SHORT_PATH,wanted)){
+        dialog("Couldn’t save the setting","Check the Headphone Relay setup and the permissions on its support folder. Your audio route is unchanged.",NULL);
+        return;
+    }
+    if(global){
+        retryAt=0;sync_universal(0);
+    }else{
+        lower_reset();
+        if(!wanted&&latency_running())latency_stop();
+    }
 }
 /* Read installation identity from the signed app bundle, even with no
    audio setup. Opening About never dispatches a monitor command. */
@@ -213,24 +223,58 @@ static Obj versionButton(Obj host){
     SET(host,"addSubview:",stamp);N(stamp,"release");
     return stamp;
 }
-static void bannerRows(Obj privacy){
-    bool filter=present(ADDON "filter-receipt");
-    NUM(menuItem(privacy,"Filter Game Mode banners…",filter?NOFILTER:FILTER),"setState:",filter);
-    if(filter)menuItem(privacy,"Check filter access",PERMISSION);
+/* An old receipt can survive a permission change. Do not mark the option
+   active unless this bundle's exact helper is alive and holds its lock. */
+static bool currentFilter(void){
+    const char *part="Live Banner Filter.app/Contents/MacOS/BannerGuard";
+    char exe[PATH_MAX],local[PATH_MAX],lock[PATH_MAX],pidText[32]={0},path[PATH_MAX]={0};
+    if(snprintf(exe,sizeof exe,"%s/" ADDON "%s",base,part)>=(int)sizeof exe||
+       snprintf(local,sizeof local,GM "Payload/%s",part)>=(int)sizeof local||
+       snprintf(lock,sizeof lock,"%slive-airpods-banner.lock",scratch)>=(int)sizeof lock)return false;
+    int fd=open(lock,O_RDONLY|O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC);
+    if(fd<0)return false;
+    struct stat st;int pid=0;
+    bool ok=!fstat(fd,&st)&&S_ISREG(st.st_mode)&&st.st_uid==getuid()&&st.st_nlink==1&&
+        !(st.st_mode&077)&&st.st_size>0&&st.st_size<sizeof pidText&&read(fd,pidText,st.st_size)==st.st_size&&
+        sscanf(pidText,"%9d",&pid)==1&&pid>1&&flock(fd,LOCK_SH|LOCK_NB)<0&&errno==EWOULDBLOCK&&
+        proc_pidpath(pid,path,sizeof path)>0&&!strcmp(path,exe);
+    close(fd);
+    if(!ok)return false;
+    int f=open(exe,O_RDONLY|O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK);
+    int g=open(local,O_RDONLY|O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK);
+    struct stat a,b;
+    ok=f>=0&&g>=0&&!fstat(f,&a)&&!fstat(g,&b)&&S_ISREG(a.st_mode)&&S_ISREG(b.st_mode)&&
+       a.st_uid==getuid()&&a.st_nlink==1&&a.st_size>0&&a.st_size==b.st_size&&b.st_size<=1024*1024;
+    char x[8192],y[8192];
+    for(off_t at=0;ok&&at<a.st_size;at+=sizeof x){
+        ssize_t n=read(f,x,sizeof x);
+        ok=n==(ssize_t)((a.st_size-at)<(off_t)sizeof x?(a.st_size-at):(off_t)sizeof x)&&
+           read(g,y,sizeof y)==n&&!memcmp(x,y,n);
+    }
+    if(f>=0)close(f);
+    if(g>=0)close(g);
+    return ok;
+}
+static void bannerRows(Obj menu){
+    bool exists=present(ADDON "filter-receipt"),ready=exists&&currentFilter();
+    NUM(menuItem(menu,exists&&!ready?"Set Up Banner Filter…":"Hide Game Mode banners…",ready?NOFILTER:FILTER),"setState:",ready);
+    if(exists&&!ready)menuItem(menu,"Remove Banner Filter…",NOFILTER);
 }
 static void settings(void){
     Obj menu=N(O(obj("NSMenu"),"initWithTitle:",str("Settings")),"autorelease");
-    if(state==READY){
-        lowerRow(menu);
-        divide(menu);
-        manualRows(menu);
-        Obj note=menuItem(menu,"* Stays on through pauses. Other apps may slow down.",0);
+    if(state==READY||state==STOPPED){
+        choiceRows(menu);
+        Obj note=menuItem(menu,"* All apps, even during pauses",0);
         BOOL(note,"setEnabled:",0);
+        Obj cost=menuItem(menu,"Background work may slow down",0);
+        BOOL(cost,"setEnabled:",0);
         divide(menu);
+        if(state==READY){
+            bannerRows(menu);
+            menuItem(menu,on_handoff()?"Resume on Mac":"Release for iPhone",HANDOFF);
+        }
     }
     if(latency_running()){
-        menuItem(menu,"Release for iPhone",HANDOFF);
-        if(state==READY)bannerRows(group(menu,"Preferences"));
         divide(menu);aboutItem(menu);
         FN(signed char,Obj,Point,Obj)(menu,sel("popUpMenuPositioningItem:atLocation:inView:"),NULL,(Point){0,-5},gear);
         return;
@@ -239,16 +283,10 @@ static void settings(void){
         Obj privacy=group(menu,"Preferences");
         bool mic=present(RELAY "prefer-internal-mic");
         NUM(menuItem(privacy,"Prefer Mac microphone…",mic?NOMIC:MIC),"setState:",mic);
-        bannerRows(privacy);
         menuItem(menu,"Audio status",REPORT);
     }
     if(state!=FRESH&&state!=LOOKING){
         Obj service=group(menu,"Maintenance");
-        if(state==READY){
-            char pause[PATH_MAX];
-            snprintf(pause,sizeof pause,"%slive-airpods-monitor.pause",scratch);
-            menuItem(service,access(pause,F_OK)?"Release for iPhone":"Resume on Mac",HANDOFF);
-        }
         if(state==ERROR_STATE||state==INCOMPLETE)menuItem(service,"Turn Off",OFF);
         if(state==DIRECT||state==ERROR_STATE||present(RELAY "auto-recording"))
             menuItem(service,"Recover interrupted recording…",RECOVER);
@@ -304,6 +342,9 @@ static const char *route(void){
     if(!strcmp(text,"check recording route"))return "Check recording recovery";
     if(!strcmp(text,"playing"))return recording?"Check the recording source":warm?"Ready to resume in Live":playback_status();
     if(!strcmp(text,"awaiting stereo AirPods"))return "Waiting for stereo AirPods";
+    if(universal&&(!strcmp(text,"awaiting Live")||!strcmp(text,"idle, AirPods released")||
+       !strcmp(text,"awaiting stereo AirPods")))return on_handoff()?"Paused for iPhone":
+        manual_enabled()?manual_status():"Waiting for Game Mode helper";
     if(!strcmp(text,"awaiting Live"))return "Waiting for Ableton Live";
     if(!strcmp(text,"paused for handoff"))return "Paused for iPhone";
     if(!strcmp(text,"yielding to headset microphone"))return "AirPods microphone in use";
@@ -412,6 +453,7 @@ static void pollTask(void){
     if(op==CHECK){
         switching=false;
         state=rc==3?DIRECT:rc==4?INCOMPLETE:rc?ERROR_STATE:!strcmp(answer,"on")?READY:!strcmp(answer,"off")?STOPPED:ERROR_STATE;
+        if(state==READY||state==STOPPED)load_choices();
         paint();return;
     }
     if(op==REMOVE&&!rc){quitting=true;return;}
@@ -422,13 +464,21 @@ static void pollTask(void){
     }else if(rc)dialog("Couldn’t finish the change",used?answer:"Check the setup guide and try again.",NULL);
     else if(op==REPORT||op==PERMISSION||op==RECOVER||op==HANDOFF||op==FILTER)
         dialog(op==REPORT?"Audio status":op==PERMISSION||op==FILTER?"Banner filter":"Headphone Relay",answer,NULL);
-    else if(op==SETUP)dialog("Choose the output in Ableton Live","Open Live → Settings → Audio and choose Live AirPods (0 In, 2 Out). Use 48 kHz, 512 samples and Main 1/2. For playback only, choose No Device for input.\n\nSelect your AirPods in Mac Sound. The relay requests Game Mode when you play. Click the headphones in the menu bar to see the status and switch.",NULL);
+    else if(op==SETUP){
+        bool offer=!currentFilter();
+        bool enable=dialog("Choose your AirPods in Mac Sound",
+            offer?"In Live, choose Live AirPods at 48 kHz and 512 samples. For other apps, turn on Universal in Settings.\n\nInstall or update the banner filter? It checks Notification Center for Game Mode banners in all apps while Relay is on. This needs Accessibility access. Banners may briefly appear.":
+                  "In Live, choose Live AirPods at 48 kHz and 512 samples. For other apps, turn on Universal in Settings. The Game Mode banner filter is running.",
+            offer?"Enable Banner Filter":NULL);
+        if(offer&&enable&&start(FILTER))return;
+    }
     refresh();
 }
 static void dispatch(int op){
     if(op<=NONE||op>=COUNT||busy())return;
     if(op==SETTINGS){settings();return;}
-    if(op==OFF||op==HANDOFF){lower_reset();manualAsk=0;manual_disable();}
+    if(op>=STANDARD&&op<=GLOBAL_OFF){choosePlayback(op);paint();return;}
+    if(op==OFF||op==HANDOFF){lower_reset();manual_disable();}
     /* The opt-in filter runs independently of the audio clients. */
     if(latency_running()&&op!=FILTER&&op!=NOFILTER&&op!=PERMISSION){
         if(op==OFF||op==HANDOFF){
@@ -558,7 +608,7 @@ static Obj dockMenu(Obj self,Obj cmd,Obj application){
         Obj item=menuItem(menu,state==READY?"Turn Headphone Relay Off":"Turn Headphone Relay On",state==READY?OFF:ON);
         SET(item,"setAction:",sel("dockSwitch:"));
         BOOL(item,"setEnabled:",!switching&&!quitting&&!busy());
-        if(state==READY){lowerRow(menu);divide(menu);manualRows(menu);}
+        if(!busy()&&!switching&&!quitting)choiceRows(menu);
         divide(menu);
     }
     Obj item=menuItem(menu,"Open Headphone Relay…",0);
@@ -619,11 +669,11 @@ static int panel(void){
        !method(handler,sel("hitBar:"),(void*)hitBar,"v@:@")||
        !method(handler,sel("applicationDockMenu:"),(void*)dockMenu,"@@:@")||
        !method(handler,sel("dockSwitch:"),(void*)dockSwitch,"v@:@")||
-       !method(handler,sel("forceGame:"),(void*)forceGame,"v@:@")||
        !method(handler,sel("openPanel:"),(void*)openPanel,"v@:@")||
        !method(handler,sel("quitPanel:"),(void*)quitPanel,"v@:@")||
        !method(handler,sel("applicationShouldHandleReopen:hasVisibleWindows:"),(void*)reopenPanel,"c@:@c")||
        !method(handler,sel("applicationShouldTerminate:"),(void*)terminatePanel,"q@:@"))return 3;
+    load_choices();
     reg(handler);target=N(handler,"new");SET(app,"setDelegate:",target);
     art[0]=imageFile("Rest");art[1]=imageFile("Active");
     tracks[0]=imageFile("Off");tracks[1]=imageFile("On");
@@ -673,15 +723,14 @@ static int panel(void){
            FN(Obj,double)(cls("NSDate"),sel("dateWithTimeIntervalSinceNow:"),busy()||latency_running()?.055:automatic_wait(.38)),mode,1);
         if(event)SET(app,"sendEvent:",event);
         if(requested){int action=requested;requested=NONE;dispatch(action);}
-        if(manualAsk){int intent=manualAsk;manualAsk=0;manualToggle(intent);}
         if(busy())pollTask();
         pollLatency();
         /* A CHECK keeps state READY until it finishes, so routine verification never drops it. */
-        if(quitting||state!=READY)manual_disable();else manual_enabled();
-        if(!busy()&&!quitting&&state==READY&&!latency_running()&&!requested){
+        sync_universal(FN(double)(cls("NSDate"),sel("timeIntervalSinceReferenceDate")));
+        if(automatic_allowed()){
             lower_watch=true;
             if(automatic_due())beginLower();
-        }else if(lower_watch&&(quitting||state!=READY))lower_reset();
+        }else if(lower_watch&&(quitting||state!=READY||!useShort))lower_reset();
         bool visible=FN(signed char)(window,sel("isVisible"))||FN(signed char)(window,sel("isMiniaturized"));
         if(!visible&&wasVisible&&state==FRESH)quitting=true;
         wasVisible=visible;

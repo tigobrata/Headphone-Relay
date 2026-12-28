@@ -85,7 +85,7 @@ else
             case ${f:t} in
             (Before-*) folder "$f" || err "$unknown" ;;
             (.DS_Store) plain "$f" || err "$unknown" ;;
-            (prefer-internal-mic) plain "$f" && [[ ! -s $f && "$(/usr/bin/stat -f %Lp "$f")" == 600 ]] || err "$unknown" ;;
+            (prefer-internal-mic|lower-latency.enabled|universal.enabled) plain "$f" && [[ ! -s $f && "$(/usr/bin/stat -f %Lp "$f")" == 600 ]] || err "$unknown" ;;
             ('Live AirPods.app') appok "$f" && haveapp=1 || err "$unknown" ;;
             (Paused.plist) plain "$f" && haveplist=1 || err "$unknown" ;;
             (*) err "$unknown" ;;
