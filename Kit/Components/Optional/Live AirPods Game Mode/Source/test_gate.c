@@ -110,6 +110,140 @@ int main(void){
     assert(decide(true,false,false,0,500000000,0,0)==START);
     assert(decide(true,true,false,1,500000000,0,0)==HELD);
     assert(decide(true,false,true,0,500000000,0,0)==FAILED);
+    assert(decide(true,false,false,-1,500000000,0,0)==UNKNOWN);
+    assert(decide(true,false,false,0,350000000,0,0)==START);
+    assert(decide(true,false,false,0,349999999,0,0)==STABILIZE);
+    assert(decide(true,false,false,0,350000000,0,700000000)==STABILIZE);
+    assert(wait_until(250000000,350000000,250)==100);
+    assert(wait_until(349000001,350000000,250)==1);
+    assert(wait_until(250000000,735000000,250)==250);
+    assert(!exclusive_start(pid)); /* another client already playing in the AirPods */
+    buddy=0;assert(exclusive_start(pid)&&!exclusive_start(9999));
+    selected=0;assert(!exclusive_start(pid));selected=1;
+    music=0;assert(!exclusive_start(pid));music=1;
+    /* Optional mark from a newer monitor, directly before shared=1. */
+    const char *head="7412 playing\nsource=65 output=110 keep=110 inputBlocks=30 outputBlocks=1 underruns=0 "
+        "sequence=9 warm=0 openings=1 missingFrames=0 longestShort=0";
+    char text[512];
+    snprintf(text,sizeof text,"%s shared=1 sourceLate=0 sinkLate=0 priorBeat=0 capture=0\n",head);
+    assert(playing(text,0,&s)&&!s.waiting&&!s.resume&&!s.recent);
+    snprintf(text,sizeof text,"%s exclusive=0 shared=1 sourceLate=0 sinkLate=0 priorBeat=0 capture=0\n",head);
+    assert(playing(text,0,&s)&&s.waiting&&!s.resume&&s.seq==9&&!s.warm);
+    snprintf(text,sizeof text,"%s exclusive=37 shared=1 sourceLate=0 sinkLate=0 priorBeat=0 capture=0\n",head);
+    assert(playing(text,.7,&s)&&!s.waiting&&s.resume==37&&s.recent&&s.seq==9);
+    assert(playing(text,.8,&s)&&s.resume==37&&!s.recent);
+    const char *marks[]={"exclusive=","exclusive=07","exclusive=1x","exclusive=1234567890","exclusive=-1",
+        "exclusive=+1","exclusive=1 exclusive=1","exclusive=1 capture=0","exclusive=1\t"};
+    for(size_t i=0;i<sizeof marks/sizeof *marks;i++){
+        snprintf(text,sizeof text,"%s %s shared=1 sourceLate=0 sinkLate=0 priorBeat=0 capture=0\n",head,marks[i]);
+        assert(playing(text,0,&s)&&s.waiting&&!s.resume);
+    }
+    snprintf(text,sizeof text,"%s shared=1 exclusive=3 sourceLate=0 sinkLate=0 priorBeat=0 capture=0\n",head);
+    assert(playing(text,0,&s)&&s.waiting&&!s.resume);
+    /* Earlier monitors exactly as before: a shared report waits for the next one. */
+    Stream parked={0},r={.pid=7412,.seq=9};
+    assert(!shared_wait(&parked,r,true));
+    assert(shared_wait(&parked,r,false)&&shared_wait(&parked,r,true));
+    r.seq=10;assert(!shared_wait(&parked,r,true));
+    /* Waiting never ends on a new report or silence alone. */
+    parked=(Stream){0};r=(Stream){.pid=7412,.seq=11,.waiting=true};
+    assert(shared_wait(&parked,r,true));
+    r.seq=12;assert(shared_wait(&parked,r,true));
+    /* A stale serial keeps waiting. A recent one ends it and holds through
+       the 350 ms confirm. Once stale again it waits for a new report. */
+    r.waiting=false;r.resume=4;
+    assert(shared_wait(&parked,r,true));
+    /* A stale run cannot become new by changing its age. */
+    r.recent=true;assert(shared_wait(&parked,r,true));
+    r.resume=5;assert(!shared_wait(&parked,r,true)&&!parked.pid);
+    assert(!shared_wait(&parked,r,true));
+    r.recent=false;assert(shared_wait(&parked,r,true)&&parked.resume==5);
+    /* Another client during the confirm: that serial cannot end it again,
+       a later heartbeat with fresh proof or a new serial can. */
+    assert(shared_wait(&parked,r,false));
+    r.recent=true;assert(shared_wait(&parked,r,true));
+    r.seq=13;assert(!shared_wait(&parked,r,true));
+    assert(shared_wait(&parked,r,false));
+    r.resume=6;assert(!shared_wait(&parked,r,true));
+    r.resume=7;assert(shared_wait(&parked,r,false)); /* never against current shared playback */
+    parked=(Stream){.pid=99,.seq=13};r=(Stream){.pid=7412,.seq=13};
+    assert(!shared_wait(&parked,r,true));
+    puts("PASS • exclusive mark parsing, waiting after overlap, fresh proof, stale or repeated proof and earlier monitors");
+    /* Second mark from the newest monitor: strike=, directly before
+       exclusive=0. An earlier reader sees exclusive=0 shared=1 and waits. */
+    snprintf(text,sizeof text,"%s exclusive=37 shared=1 sourceLate=0 sinkLate=0 priorBeat=0 capture=0\n",head);
+    assert(playing(text,0,&s)&&s.resume==37&&!s.strike&&!s.lasting);
+    snprintf(text,sizeof text,"%s strike=41 exclusive=0 shared=1 sourceLate=0 sinkLate=0 priorBeat=0 capture=0\n",head);
+    assert(strstr(text," exclusive=0 shared=1 "));
+    assert(playing(text,.7,&s)&&s.waiting&&!s.resume&&s.strike==41&&s.recent&&s.lasting&&s.seq==9);
+    assert(playing(text,1.9,&s)&&s.strike==41&&!s.recent&&s.lasting);
+    assert(playing(text,2.1,&s)&&s.strike==41&&!s.recent&&!s.lasting);
+    const char *strikes[]={"strike= exclusive=0","strike=0 exclusive=0","strike=07 exclusive=0","strike=4x exclusive=0",
+        "strike=1234567890 exclusive=0","strike=-1 exclusive=0","strike=+1 exclusive=0","strike=4 strike=4 exclusive=0",
+        "strike=4 exclusive=3","strike=4 exclusive=00","strike=4 exclusive=0 exclusive=0","strike=4  exclusive=0",
+        "strike=4\texclusive=0","exclusive=0 strike=4","strike=4 capture=0 exclusive=0","strike=4"};
+    for(size_t i=0;i<sizeof strikes/sizeof *strikes;i++){
+        snprintf(text,sizeof text,"%s %s shared=1 sourceLate=0 sinkLate=0 priorBeat=0 capture=0\n",head,strikes[i]);
+        assert(playing(text,0,&s)&&s.waiting&&!s.resume&&!s.strike&&!s.lasting);
+    }
+    snprintf(text,sizeof text,"%s exclusive=0 shared=1 strike=4 sourceLate=0 sinkLate=0 priorBeat=0 capture=0\n",head);
+    assert(playing(text,0,&s)&&s.waiting&&!s.resume&&!s.strike);
+    /* A held strike=N never starts, for at most STRIKE_AGE. Only the very
+       next serial, recent, from the same monitor and route ends the wait. */
+    Stream held={0},pen={.pid=7412,.src=65,.sink=110,.seq=20,.waiting=true,.recent=true,.lasting=true,.strike=50};
+    Stream con=pen;con.strike=51;
+    assert(shared_wait(&held,pen,true)==2&&held.strike==50);
+    pen.recent=false;assert(shared_wait(&held,pen,true)==2);  /* held while lasting */
+    pen.seq=21;assert(shared_wait(&held,pen,true)==2);        /* a heartbeat carries it */
+    assert(!shared_wait(&held,con,true)&&!shared_wait(&held,con,true)&&held.strike==50);
+    con.recent=false;assert(shared_wait(&held,con,true)==1&&!held.strike); /* a stale confirm waits */
+    assert(shared_wait(&held,con,true)==1);
+    /* The confirm alone, or a stale N, never starts or holds anything new. */
+    held=(Stream){0};con.recent=true;
+    assert(shared_wait(&held,con,true)==2&&held.strike==51&&shared_wait(&held,con,true)==2);
+    held=(Stream){0};assert(shared_wait(&held,pen,true)==1&&!held.strike);
+    /* A skipped serial, another client, a mark-free withdrawal, another
+       monitor or route each begin again from a new N. */
+    pen.recent=true;
+    Stream skip=pen;skip.strike=52;
+    held=(Stream){0};assert(shared_wait(&held,pen,true)==2&&shared_wait(&held,skip,true)==2&&held.strike==52);
+    held=(Stream){0};assert(shared_wait(&held,pen,true)==2);
+    assert(shared_wait(&held,con,false)==1&&!held.strike&&shared_wait(&held,con,true)==2);
+    Stream back=pen;back.strike=0;back.lasting=false;
+    held=(Stream){0};assert(shared_wait(&held,pen,true)==2);
+    assert(shared_wait(&held,back,true)==1&&!held.strike&&shared_wait(&held,con,true)==2);
+    Stream away=con;away.pid=7413;
+    held=(Stream){0};assert(shared_wait(&held,pen,true)==2&&shared_wait(&held,away,true)==2&&held.strike==51);
+    away=con;away.sink=111;
+    held=(Stream){0};assert(shared_wait(&held,pen,true)==2&&shared_wait(&held,away,true)==2);
+    /* An expired hold waits. The serial wraps as the monitor's does. */
+    held=(Stream){0};assert(shared_wait(&held,pen,true)==2);
+    pen.recent=pen.lasting=false;assert(shared_wait(&held,pen,true)==1&&!held.strike);
+    Stream top=con;top.strike=999999999;
+    held=(Stream){0};assert(shared_wait(&held,top,true)==2);
+    top.strike=1;assert(!shared_wait(&held,top,true));
+    /* The original proof still ends a hold the original way. */
+    pen.recent=pen.lasting=true;
+    Stream proof={.pid=7412,.src=65,.sink=110,.seq=20,.resume=60,.recent=true};
+    held=(Stream){0};assert(shared_wait(&held,pen,true)==2&&!shared_wait(&held,proof,true)&&!held.strike);
+    /* The loop passes no START deadline while held. Policy still decides first. */
+    assert(decide(true,false,false,0,900000000,0,~0ULL)==STABILIZE);
+    assert(decide(true,false,false,1,900000000,0,~0ULL)==EXISTING);
+    assert(decide(true,false,false,-1,900000000,0,~0ULL)==UNKNOWN);
+    puts("PASS • strike mark parsing, hold without start, confirm only by the next serial, stale, skipped, shared, withdrawn or moved runs");
+    PolicyWatch seen={0};
+    Q start=1000000000ULL;
+    assert(!policy_lost(&seen,-1,start+7999999999ULL,start));
+    assert(policy_lost(&seen,-1,start+8000000000ULL,start));
+    assert(!policy_lost(&seen,1,start+9000000000ULL,start));
+    assert(!policy_lost(&seen,0,start+10000000000ULL,start));
+    assert(!policy_lost(&seen,-1,start+10799999999ULL,start));
+    assert(policy_lost(&seen,0,start+10800000000ULL,start));
+    assert(!policy_lost(&seen,1,start+10900000000ULL,start)&&!seen.absent);
+    assert(!policy_lost(&seen,-1,start+11000000000ULL,start));
+    assert(!policy_lost(&seen,0,start+11500000000ULL,start));
+    assert(policy_lost(&seen,-1,start+11800000000ULL,start));
+    puts("PASS • initial safety timer, concurrent playback, unknown policy and bounded interruptions");
     puts("PASS • actual gate + mock HAL • idle, absent, browser, stale, solo Live, combined playback, handoff, mic mode, other output, foreign source, clock and state transitions");
     return 0;
 }

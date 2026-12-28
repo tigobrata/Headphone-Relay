@@ -31,6 +31,12 @@ static bool basepaths(void){
     int n=snprintf(helperPath,sizeof helperPath,"%s/../Resources/Kit/Components/Optional/Live AirPods Game Mode/Payload/Live Session.app",path);
     return n>0&&n<sizeof helperPath&&!lstat(helperPath,&s)&&S_ISDIR(s.st_mode);
 }
+static bool requested_stop(int timeout){
+    struct pollfd poller={.fd=0,.events=POLLIN};
+    int r=poll(&poller,1,timeout);
+    return stopping||r>0||(r<0&&errno!=EINTR);
+}
+static pid_t helperPID;
 static bool owned_lease(void){
     struct stat st,fd;
     return leaseFd>=0&&!fstat(leaseFd,&fd)&&!lstat(leaseName,&st)&&S_ISREG(st.st_mode)
@@ -39,15 +45,57 @@ static bool owned_lease(void){
 static void release_lease(void){
     if(owned_lease())unlink(leaseName);
     if(leaseFd>=0)close(leaseFd);
-    leaseFd=-1;
+    leaseFd=-1;helperPID=0;
+}
+/* The launch command exits before the companion necessarily initializes.
+   Look for a read lock on our own lease. A file left by a dead process
+   cannot retain the lock. A global Game Mode flag is not an acknowledgement. */
+static pid_t ready_owner(void){
+    struct flock lock={.l_start=0,.l_len=1,.l_whence=SEEK_SET,.l_type=F_WRLCK};
+    struct stat fd;
+    if(!owned_lease()||fstat(leaseFd,&fd)||fd.st_size||(fd.st_mode&07777)!=0600||
+       fcntl(leaseFd,F_GETLK,&lock)<0)return -1;
+    if(lock.l_type==F_UNLCK)return 0;
+    if(lock.l_type!=F_RDLCK||lock.l_pid<=1||lock.l_whence!=SEEK_SET||
+       lock.l_start||lock.l_len!=1)return -1;
+    /* Only the first acknowledgement performs path lookup. The live lock
+       must keep the same owner through every subsequent poll. */
+    if(helperPID)return lock.l_pid==helperPID?helperPID:-1;
+    char actual[PATH_MAX],expected[PATH_MAX];struct stat a,b;
+    int n=snprintf(expected,sizeof expected,"%s/Contents/MacOS/Session",helperPath);
+    if(n<=0||n>=(int)sizeof expected||proc_pidpath(lock.l_pid,actual,sizeof actual)<=0||
+       lstat(expected,&a)||!S_ISREG(a.st_mode)||lstat(actual,&b)||
+       a.st_dev!=b.st_dev||a.st_ino!=b.st_ino)return -1;
+    return lock.l_pid;
+}
+static bool session_alive(void){
+    return helperPID>1&&ready_owner()==helperPID;
+}
+static bool wait_for_session(Q limit){
+    Q deadline=nanos()+1000000000ULL;
+    if(limit<deadline)deadline=limit;
+    while(nanos()<deadline&&!requested_stop(0)){
+        pid_t pid=ready_owner();
+        if(pid<0)return false;
+        if(pid>1){
+            helperPID=pid;
+            return nanos()<deadline&&!futimes(leaseFd,NULL)&&session_alive();
+        }
+        Q now=nanos();
+        if(now>=deadline)return false;
+        int ms=(int)((deadline-now+999999ULL)/1000000ULL);
+        if(requested_stop(ms<20?ms:20))return false;
+    }
+    return false;
 }
 static bool acquire_lease(void){
     if(snprintf(leaseName,sizeof leaseName,"%slive-audio-gm.XXXXXX",tmpRoot)>=sizeof leaseName)return false;
     leaseFd=mkstemp(leaseName);
     if(leaseFd<0||!owned_lease()||fcntl(leaseFd,F_SETFD,FD_CLOEXEC))return false;
+    Q limit=nanos()+2300000000ULL;
     char parent[32];
     snprintf(parent,sizeof parent,"%d",getpid());
-    char *args[]={"/usr/bin/open","-g","-n",helperPath,"--args","--during-live",parent,leaseName+strlen(leaseName)-6,NULL};
+    char *args[]={"/usr/bin/open","-g","-n",helperPath,"--args","--during-live-ready",parent,leaseName+strlen(leaseName)-6,NULL};
     char *env[]={"PATH=/usr/bin:/bin:/usr/sbin:/sbin",NULL};
     posix_spawn_file_actions_t actions;
     if(posix_spawn_file_actions_init(&actions))return false;
@@ -57,13 +105,12 @@ static bool acquire_lease(void){
             posix_spawn(&launch,args[0],&actions,NULL,args,env);
     posix_spawn_file_actions_destroy(&actions);
     if(bad||launch<=1)return false;
-    Q limit=nanos()+2300000000ULL;
     int status=0;
     for(;;){
         int w=waitpid(launch,&status,WNOHANG);
-        if(w==launch)return WIFEXITED(status)&&WEXITSTATUS(status)==0;
+        if(w==launch)return WIFEXITED(status)&&WEXITSTATUS(status)==0&&wait_for_session(limit);
         if(w<0&&errno!=EINTR)return false;
-        if(stopping||nanos()>limit){
+        if(requested_stop(0)||nanos()>=limit){
             kill(launch,SIGKILL);
             while(waitpid(launch,&status,0)<0&&errno==EINTR){}
             return false;
@@ -144,10 +191,14 @@ static bool still_quiet(OutputReport first,int watcher,DirectRoute *r){
     if(!r->livePid||front_pid()!=(int)r->livePid||paused()||!watcher||watcher!=game_owner())return false;
     return matching_install(r)&&quiet_output(&last)&&continuing_silence(first,last)&&r->ap==destination();
 }
-static bool requested_stop(int timeout){
-    struct pollfd poller={.fd=0,.events=POLLIN};
-    int r=poll(&poller,1,timeout);
-    return stopping||r>0||(r<0&&errno!=EINTR);
+/* The last check, inside direct_attach_final after the gate, receipt and
+   capture checks, immediately before the member write. Fresh sound may
+   have been published while those ran. Same session, lease, pause, stop. */
+typedef struct {OutputReport first;int watcher;DirectRoute *r;} FinalQuiet;
+static bool final_quiet(void *context){
+    FinalQuiet *f=context;
+    return !requested_stop(0)&&owned_lease()&&session_alive()&&
+        still_quiet(f->first,f->watcher,f->r)&&!paused()&&!requested_stop(0);
 }
 static int run_guard(bool check){
     OutputReport first={0};
@@ -172,11 +223,12 @@ static int run_guard(bool check){
         if(!issue){
             puts("CONNECTING");
             if(!acquire_lease()||!owned_lease()||requested_stop(0)||
-               !still_quiet(first,watcher,&r))issue=DIRECT_CHANGED;
+               !still_quiet(first,watcher,&r)||requested_stop(0)||!session_alive())issue=DIRECT_CHANGED;
         }
         if(!issue){
-            attempted=true;
-            issue=direct_attach(&r);
+            FinalQuiet final={first,watcher,&r};
+            issue=direct_attach_final(&r,final_quiet,&final);
+            attempted=r.written;
         }
         Q begin=nanos(),beat=begin,absent=0;
         bool capture=false;
@@ -185,7 +237,7 @@ static int run_guard(bool check){
             issue=direct_poll(&r);
             if(issue)break;
             Q now=nanos();
-            if(!owned_lease()||(now-beat>=700000000ULL&&futimes(leaseFd,NULL))){
+            if(!session_alive()||(now-beat>=700000000ULL&&futimes(leaseFd,NULL))){
                 issue=DIRECT_INTERRUPTED;break;
             }
             if(now-beat>=700000000ULL)beat=now;

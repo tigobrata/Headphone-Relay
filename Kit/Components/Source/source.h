@@ -18,7 +18,10 @@ static int read_virtual(void){
         int r=poll(&s,1,160);
         if(r>0||(r<0&&errno!=EINTR)||source_state(bh)!=LIVE||!integer(bus,'gone'))break;
     }
-    stop_client(&src);detach_bridge();close(3);return 0;
+    /* A driver that declined teardown may still call receive(). Let
+       process exit reclaim the mapping in that case. */
+    if(!stop_client(&src))_exit(75);
+    detach_bridge();close(3);return 0;
 }
 /* Only stream onset, shutdown and failure use this thread. The two
    audio callbacks continue exchanging data even if it is descheduled. */

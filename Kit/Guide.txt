@@ -34,11 +34,59 @@ On starts the monitor and Game Mode helper at login. When you play through stere
 
 Off stops the monitor and helpers across logins. Live stays silent on this output until you turn it back on. To listen elsewhere, explicitly select another output in Live.
 
-AUTOMATIC LOWER LATENCY   ·   EXPERIMENTAL BUILD 37.3
+GAME MODE AND PAUSES   ·   EXPERIMENTAL BUILD 37.17
 
-Leave the switch On and play normally. Live starts with standard audio and automatic Game Mode. The app looks for sustained playback followed by several seconds of quiet while editing in Live. With one Live engine or two from the same installation, no Live input and no other audio, it can connect Live AirPods directly to the selected stereo AirPods. You can leave both sessions open with Live AirPods selected in each. The app checks both before showing a checkmark and attempts to restore the previous route if they split. This skips the normal queue without changing the buffer. A long musical rest can count as a pause. A transition can briefly interrupt sound.
+On starts automatic monitoring. If you see ✓ Lower latency*, the shorter route already keeps Game Mode and the output active through pauses. It still needs a quiet moment to switch safely. Off stops monitoring and clears the manual choice. The app does not force your AirPods back from your phone.
 
-The Dock menu and Settings show Standard audio or a checkmark beside Lower latency. The checkmark means the route and Game Mode are verified. No separate control is needed. A Game Mode banner can appear on either route. Keep BlackHole installed.
+To request Game Mode before the first note, select stereo AirPods in Mac Sound and check Force Game Mode* in Settings or the Dock menu. Its checkmark shows your choice. Its status line reports the system signal. This can also help an app using AirPods directly. It does not open a silent stream or change another app’s output. A cold radio still needs time to start.
+
+* Game Mode stays requested through silence while the AirPods are selected. Background work can slow down. Battery impact varies. Uncheck Force Game Mode for automatic behavior. Off, Release for iPhone or quitting the panel clears this choice. Without the dedicated Live AirPods output, another app may switch to speakers.
+
+MONITOR TIMING
+
+The monitor uses the standard callback deadline with the existing 512 samples at 48 kHz. Relay checks again that the AirPods stream is running immediately before a switch. A brief interruption is still possible. If a change causes trouble, stop playback, choose Off and follow the removal instructions before returning to your previous download.
+
+SHORT NOTES   ·   BUILD 37.15
+
+Keep Live in front with Live AirPods selected at 48 kHz and 512 samples. Play four short hits about half a second apart. Pause for six seconds, then repeat the hits and pause. If the route is safe, Settings shows ✓ Lower latency for the next notes. The experiment also works with short patterns played from a clip. A failed check leaves you on standard monitoring. Choose Off to stop Relay.
+
+MAC SOUND EFFECTS   ·   EXPERIMENTAL BUILD 37.14
+
+If Mac sound effects already use the separate built-in speaker, an alert there can leave the shorter route active. Live still goes to AirPods. You can leave your Sound settings alone.
+
+WHEN YOU PAUSE TO EDIT   ·   EXPERIMENTAL BUILD 37.13
+
+Keep Live in front and pause for a few seconds. The app checks whether it can switch to the shorter route. Resume whenever you like. If the guard sees playback restart before it asks macOS to switch, it cancels the change. You can check Settings for ✓ Lower latency. Once a switch has started, macOS may still take time to finish.
+
+AFTER OTHER AUDIO   ·   EXPERIMENTAL BUILD 37.12
+
+When another app is already playing on the AirPods, Relay waits. Pause the other app and keep playing in Live. A series of short notes can qualify, even when there’s silence between them. A single tap after sharing won’t do it. Relay can request Game Mode as soon as it confirms that Live is still producing sound on its own. A Game Mode banner does not measure wireless delay.
+
+RECOVERY   ·   EXPERIMENTAL BUILD 37.10
+
+A short interruption at startup used to rule out the faster path until the next connection. The app now looks for a fresh stretch of clean playback and a pause with Live in front. You can keep editing. If playback stays uneven, the app keeps standard monitoring.
+
+SWITCHING DURING A PAUSE   ·   EXPERIMENTAL BUILD 37.9
+
+Leave Headphone Relay On. The app now waits for its second Game Mode helper to start before switching to the shorter route. Standard monitoring continues if the helper misses the deadline. The check runs while you edit and adds no audio buffer. Use the Dock menu or Settings to check which route is active. Quit Headphone Relay to return to standard monitoring.
+
+SHORT SOUNDS   ·   EXPERIMENTAL BUILD 37.8
+
+If the standard monitor has to jump forward to catch up, it can recover a short sound surrounded by complete silence. This changes neither your 512-sample setting nor the normal delay between the Mac and the AirPods. Test it with short sounds at a quiet level. The faster route bypasses this queue.
+
+FIRST NOTES   ·   EXPERIMENTAL BUILD 37.4
+
+At 48 kHz with 512 samples, the monitor can prepare the output as the queue fills. It can preserve a short isolated attack if a late wake would skip over it and the following gap is silent. The app keeps the existing buffer setting. A cold Bluetooth connection still takes time. Pauses during editing use the same warm route as before.
+
+GAME MODE   ·   EXPERIMENTAL BUILD 37.7
+
+The app requests Game Mode when Live starts playing through the selected AirPods. If another app is already playing through them, Headphone Relay waits for that audio to stop and for fresh Live activity. Standard audio stays available. A brief gap in the Game Mode signal can recover without a new request. The Mac controls Bluetooth latency.
+
+AUTOMATIC LOWER LATENCY   ·   EXPERIMENTAL BUILD 37.6
+
+Leave the switch On and play normally. Live starts with standard audio and automatic Game Mode. When you pause to edit in Live, the app checks whether it can shorten the audio path. You can play one longer passage or audition a couple of short phrases. A single tap or silence won’t trigger the change. With one Live engine or two from the same installation, no Live input and no other audio, it can connect Live AirPods directly to the selected stereo AirPods. You can leave both sessions open with Live AirPods selected in each. The app checks both before showing a checkmark and attempts to restore the previous route if they split. This skips the normal queue without changing the buffer. A long musical rest can count as a pause. A transition can briefly interrupt sound.
+
+The Dock menu and Settings show Standard audio or a checkmark beside Lower latency. The checkmark means the route is ready and macOS reports Game Mode. Actual delay can vary. No separate control is needed. A Game Mode banner can appear on either route. Keep BlackHole installed.
 
 The shorter route can hold AirPods through pauses. Another audio app, a call or a handoff can end it. Recognized system recording can keep using a verified single path. Off stops monitoring. Quit restores standard audio and closes the controls. Stop playback before manual recovery.
 
@@ -58,7 +106,7 @@ PERMISSIONS AND RECOVERY
 
 Game Mode setup relaxes focus and full-screen requirements across the Mac. Other games can use Game Mode in the background. This can affect system resources and show Apple notifications. Off stops the requests and leaves the settings saved. Settings → Maintenance → Reset Setup restores both original values. It may require administrator approval.
 
-Settings → Preferences contains two optional permissions. Prefer Mac microphone can change the default input after an idle AirPods reconnect. Filter Game Mode banners uses Accessibility. It can miss banners or dismiss a matching notification. Only grant it to Live Banner Filter. Revoke the grant after removing the filter.
+Settings → Preferences contains two optional permissions. Prefer Mac microphone can change the default input after an idle AirPods reconnect. Filter Game Mode banners asks for broad Accessibility access. With Relay on, the new filter tries to close recognized Game Mode alerts from every app, including games. It can miss an alert, briefly show one or dismiss another exact match. Other notifications stay enabled. Off stops the filter. To update a previous filter, remove it in Preferences and enable it again. Grant access only to Live Banner Filter. Revoke the grant after removing the filter.
 
 If a recording transition was interrupted, stop recording and playback. Reconnect the original AirPods, check BlackHole and choose Settings → Maintenance → Recover interrupted recording if offered. For a route left over from an older version, choose Restore. If the device is missing, recover the receipt, reset setup and run Set Up again.
 

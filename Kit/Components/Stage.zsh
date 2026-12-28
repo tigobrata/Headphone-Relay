@@ -17,7 +17,7 @@ err(){ print -ru2 -- "$1"; exit "${2:-2}"; }
 [[ $HOME == /?* && $HOME != */ && $HOME != *$'\n'* && $HOME != *\\* && -d $HOME && -O $HOME ]] ||
     err 'Unsupported home folder. Nothing was changed.'
 want='@MONITOR@'
-version=0.3.2
+version=0.3.7
 kit=${0:A:h}
 src="$kit/Live AirPods.app"
 srcexe=$src/Contents/MacOS/LiveAirPods
@@ -63,11 +63,14 @@ for p in "$agent" "$parked" "$receipt" "$app"; do [[ ! -L $p ]] || err "$linked"
 
 fresh=1 haveapp=0 haveplist=0
 if here "$receipt"; then
-    # Existing install (receipt format 0.2.0-0.3.0, parked or running). Preserve older versions before replacing a parked monitor.
+    # Existing install (receipt format 0.2.0 through 0.3.7, parked or running). Preserve older versions before replacing a parked monitor.
     /bin/zsh -f "$power" check >/dev/null || err 'The existing installation did not pass verification (see above). Nothing was changed.'
     upgrade=0
     if ! /usr/bin/cmp -s "$srcexe" "$exe"; then
-        [[ "$(/usr/bin/plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" == (0.2.[012]|0.3.0) ]] ||
+        # 0.3.7 also covers later previews. Admit only the known monitors from 37.10 through 37.16.
+        prior=$(/usr/bin/plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
+        [[ "$prior" == (0.2.[012]|0.3.0|0.3.2|0.3.3|0.3.4|0.3.5|0.3.6) ||
+           ( "$prior" == 0.3.7 && "$(digest "$exe")" == (d1a2f67e27dd7538afec664eee8381276d86b40703745b952d2f657e6a1a299d|82164c8155c407b4fc0b4f197fccfa9fc9c5a7bfb2a0876e6f3c5f1b19a50e21|d4ae2c42850e1a67d08d55cf1c8d6476953428af1f96b7fd7afb4dd84453964b|2edf4f2a1b65dc92eecda0b264c8244790a5b607dbc3afe8dfbcb1647df45cfe|cfd60b6b7ffe51a81dfaed7c70fc76ad0b4fa7ab1eabb9b0ba953f105f895832|f3c249173d133e2ce21b2f260321add5781ea6d1360a2ebba5c77787d5f00007) ) ]] ||
             err 'A different monitor build is installed. Review it before replacing it.'
         upgrade=1
     fi
@@ -99,6 +102,7 @@ if (( ! fresh && upgrade )); then
     # Never interrupt an active, unrecognized or recording monitor.
     idle_upgrade(){
         local statefile pid
+        ! here "$dir/auto-recording" || err 'Finish recording before updating the monitor.'
         if ! here "$agent"; then return 0; fi
         statefile=${tmp}live-airpods-monitor.state
         pid=$(/bin/launchctl print "$svc" | /usr/bin/awk '$1=="pid" && $2=="=" {print $3; exit}')
@@ -109,7 +113,7 @@ if (( ! fresh && upgrade )); then
             err 'Stop playback and recording and wait for Live to release the AirPods before updating.'
     }
     idle_upgrade
-    safe=$(/usr/bin/mktemp -d "$dir/Before-0.3.2.XXXXXXXX")
+    safe=$(/usr/bin/mktemp -d "$dir/Before-0.3.7.XXXXXXXX")
     /usr/bin/ditto "$src" "$safe/New.app" && appok "$safe/New.app" || err 'Could not verify the new monitor.'
     /bin/cp "$receipt" "$safe/receipt" || err 'Could not back up the monitor receipt.'
     idle_upgrade

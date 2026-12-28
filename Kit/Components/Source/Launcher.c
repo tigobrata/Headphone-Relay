@@ -75,6 +75,7 @@ enum Action { NONE,CHECK,ON,OFF,SETUP,HANDOFF,FINISH,RECOVER,MIC,NOMIC,
 enum Status { LOOKING,FRESH,INCOMPLETE,READY,STOPPED,DIRECT,ERROR_STATE };
 static enum Status state=LOOKING;
 #include "automatic_ui.h" /* supplies automatic_due() and automatic_reset() */
+#include "manual_ui.h" /* Force Game Mode request lock; independent of the lower route */
 static bool lower_watch;
 static void lower_reset(void){lower_watch=false;automatic_reset();}
 /* Read-only menu text. Never consults the policy. */
@@ -93,7 +94,7 @@ static const struct { char *script,*arg;const char *action,*explanation; } comma
  [RECOVER]={"./Recording.command","recover","Recover","Stop playback and recording. Select the original AirPods. If the relay device contains only those AirPods, restore BlackHole 2ch even if the recording receipt is missing. If the device is gone, preserve the receipt for recovery."},
  [MIC]={"./Microphone.command","enable","Enable","When reconnecting AirPods during a Live session selects their idle microphone, switch the Mac’s default input to its built-in mic. This affects every app."},
  [NOMIC]={"./Microphone.command","disable"},
- [FILTER]={GM "Payload/Filter.zsh","enable","Enable","Live Banner Filter needs broad Accessibility access. It checks for Game Mode banners around this helper’s transitions while Live is in front. It can miss a banner or dismiss another matching one. Audio works without this permission."},
+ [FILTER]={GM "Payload/Filter.zsh","enable","Enable","While Relay is on, Live Banner Filter tries to close Game Mode alerts for every app, including games. Banners may flash or stay visible. This requires broad Accessibility access. Audio works without it."},
  [NOFILTER]={GM "Payload/Filter.zsh","remove","Remove","Stop and remove Live Banner Filter. Revoke its permission under Privacy & Security → Accessibility."},
  [PERMISSION]={GM "Payload/Filter.zsh","check"},
  [REPORT]={"./Status.command"},
@@ -131,10 +132,36 @@ static Obj group(Obj parent,const char *name){
 static void divide(Obj menu){SET(menu,"addItem:",N(cls("NSMenuItem"),"separatorItem"));}
 /* Disabled status row with no action. The checkmark appears only while active. */
 static Obj lowerRow(Obj menu){
-    Obj item=menuItem(menu,lower_label(),0);
+    Obj item=menuItem(menu,latency_ready()?"Lower latency*":lower_label(),0);
     BOOL(item,"setEnabled:",0);
     NUM(item,"setState:",latency_ready());
     return item;
+}
+/* One checkable request and, while checked, one short disabled status row.
+   The check shows only the explicit request. It never routes or lowers audio. */
+static int manualAsk;
+static void forceGame(Obj self,Obj cmd,Obj sender){
+    /* Use the intent shown to the user. If the file vanishes while
+       the menu is open, an uncheck must never start a new session. */
+    if(!quitting&&!requested&&!manualAsk)
+        manualAsk=FN(I)(sender,sel("tag"))==1?-1:1;
+}
+static void manualRows(Obj menu){
+    bool on=manual_enabled();
+    Obj item=menuItem(menu,"Force Game Mode*",0);
+    SET(item,"setToolTip:",str("With stereo AirPods selected, keep Game Mode on even during silence. Clears on Off, Release for iPhone or Quit. Background apps may slow down."));
+    SET(item,"setTarget:",target);SET(item,"setAction:",sel("forceGame:"));
+    NUM(item,"setTag:",on?1:2);NUM(item,"setState:",on);
+    BOOL(item,"setEnabled:",on||(!busy()&&!switching&&!quitting&&!after_lower));
+    if(!on)return;
+    Obj row=menuItem(menu,manual_status(),0);
+    BOOL(row,"setEnabled:",0);NUM(row,"setIndentationLevel:",1);
+}
+static void manualToggle(int intent){
+    if(intent<0){manual_disable();return;}
+    if(quitting||busy()||switching||after_lower||state!=READY||manual_enabled())return;
+    if(!manual_enable())dialog("Force Game Mode is unavailable",
+        "Check that this build is set up and Headphone Relay is on. Then try again.",NULL);
 }
 /* Read installation identity from the signed app bundle, even with no
    audio setup. Opening About never dispatches a monitor command. */
@@ -186,25 +213,33 @@ static Obj versionButton(Obj host){
     SET(host,"addSubview:",stamp);N(stamp,"release");
     return stamp;
 }
+static void bannerRows(Obj privacy){
+    bool filter=present(ADDON "filter-receipt");
+    NUM(menuItem(privacy,"Filter Game Mode banners…",filter?NOFILTER:FILTER),"setState:",filter);
+    if(filter)menuItem(privacy,"Check filter access",PERMISSION);
+}
 static void settings(void){
     Obj menu=N(O(obj("NSMenu"),"initWithTitle:",str("Settings")),"autorelease");
     if(state==READY){
         lowerRow(menu);
         divide(menu);
+        manualRows(menu);
+        Obj note=menuItem(menu,"* Stays on through pauses. Other apps may slow down.",0);
+        BOOL(note,"setEnabled:",0);
+        divide(menu);
     }
     if(latency_running()){
         menuItem(menu,"Release for iPhone",HANDOFF);
+        if(state==READY)bannerRows(group(menu,"Preferences"));
         divide(menu);aboutItem(menu);
         FN(signed char,Obj,Point,Obj)(menu,sel("popUpMenuPositioningItem:atLocation:inView:"),NULL,(Point){0,-5},gear);
         return;
     }
-    bool filter=present(ADDON "filter-receipt");
     if(state==READY){
         Obj privacy=group(menu,"Preferences");
         bool mic=present(RELAY "prefer-internal-mic");
         NUM(menuItem(privacy,"Prefer Mac microphone…",mic?NOMIC:MIC),"setState:",mic);
-        NUM(menuItem(privacy,"Filter Game Mode banners…",filter?NOFILTER:FILTER),"setState:",filter);
-        if(filter)menuItem(privacy,"Check filter access",PERMISSION);
+        bannerRows(privacy);
         menuItem(menu,"Audio status",REPORT);
     }
     if(state!=FRESH&&state!=LOOKING){
@@ -393,8 +428,9 @@ static void pollTask(void){
 static void dispatch(int op){
     if(op<=NONE||op>=COUNT||busy())return;
     if(op==SETTINGS){settings();return;}
-    if(op==OFF||op==HANDOFF)lower_reset();
-    if(latency_running()){
+    if(op==OFF||op==HANDOFF){lower_reset();manualAsk=0;manual_disable();}
+    /* The opt-in filter runs independently of the audio clients. */
+    if(latency_running()&&op!=FILTER&&op!=NOFILTER&&op!=PERMISSION){
         if(op==OFF||op==HANDOFF){
             if(!after_lower||op==OFF)after_lower=op;
             latency_stop();paint();
@@ -408,11 +444,12 @@ static void dispatch(int op){
         FN(signed char,Obj)(N(cls("NSWorkspace"),"sharedWorkspace"),sel("openURL:"),url);return;
     }
     const char *title=op==SETUP?"Set up Headphone Relay?":
-        op==FILTER?"Filter Game Mode banners?":
+        op==FILTER?"Filter Game Mode banners for all apps?":
         op==NOFILTER?"Remove the banner filter?":op==MIC?"Prefer the Mac microphone?":
         op==FINISH?"Restore audio?":op==RECOVER?"Recover the recording route?":
         op==RESET?"Reset setup?":"Uninstall Headphone Relay?";
     if(commands[op].action&&!dialog(title,commands[op].explanation,commands[op].action))return;
+    if(op==RESET||op==REMOVE)manual_disable(); /* only once confirmed */
     if(!start(op))dialog("Couldn’t start the change","Reopen Headphone Relay and try again.",NULL);
 }
 
@@ -465,6 +502,7 @@ static signed char reopenPanel(Obj self,Obj cmd,Obj application,signed char visi
 }
 static void quitPanel(Obj self,Obj cmd,Obj sender){quitting=true;}
 static I terminatePanel(Obj self,Obj cmd,Obj application){
+    manual_disable();
     if(busy()){quitting=true;return 0;}
     /* The independent guard restores on pipe EOF, including logout.
        Do not cancel a system restart or enter a nested termination loop. */
@@ -520,7 +558,7 @@ static Obj dockMenu(Obj self,Obj cmd,Obj application){
         Obj item=menuItem(menu,state==READY?"Turn Headphone Relay Off":"Turn Headphone Relay On",state==READY?OFF:ON);
         SET(item,"setAction:",sel("dockSwitch:"));
         BOOL(item,"setEnabled:",!switching&&!quitting&&!busy());
-        if(state==READY)lowerRow(menu);
+        if(state==READY){lowerRow(menu);divide(menu);manualRows(menu);}
         divide(menu);
     }
     Obj item=menuItem(menu,"Open Headphone Relay…",0);
@@ -581,6 +619,7 @@ static int panel(void){
        !method(handler,sel("hitBar:"),(void*)hitBar,"v@:@")||
        !method(handler,sel("applicationDockMenu:"),(void*)dockMenu,"@@:@")||
        !method(handler,sel("dockSwitch:"),(void*)dockSwitch,"v@:@")||
+       !method(handler,sel("forceGame:"),(void*)forceGame,"v@:@")||
        !method(handler,sel("openPanel:"),(void*)openPanel,"v@:@")||
        !method(handler,sel("quitPanel:"),(void*)quitPanel,"v@:@")||
        !method(handler,sel("applicationShouldHandleReopen:hasVisibleWindows:"),(void*)reopenPanel,"c@:@c")||
@@ -631,11 +670,14 @@ static int panel(void){
         }
         Obj turn=N(obj("NSAutoreleasePool"),"init");
         Obj event=FN(Obj,unsigned long,Obj,Obj,signed char)(app,sel("nextEventMatchingMask:untilDate:inMode:dequeue:"),~0UL,
-           FN(Obj,double)(cls("NSDate"),sel("dateWithTimeIntervalSinceNow:"),busy()||latency_running()?.055:.38),mode,1);
+           FN(Obj,double)(cls("NSDate"),sel("dateWithTimeIntervalSinceNow:"),busy()||latency_running()?.055:automatic_wait(.38)),mode,1);
         if(event)SET(app,"sendEvent:",event);
         if(requested){int action=requested;requested=NONE;dispatch(action);}
+        if(manualAsk){int intent=manualAsk;manualAsk=0;manualToggle(intent);}
         if(busy())pollTask();
         pollLatency();
+        /* A CHECK keeps state READY until it finishes, so routine verification never drops it. */
+        if(quitting||state!=READY)manual_disable();else manual_enabled();
         if(!busy()&&!quitting&&state==READY&&!latency_running()&&!requested){
             lower_watch=true;
             if(automatic_due())beginLower();
@@ -662,6 +704,7 @@ static int panel(void){
         N(app,"updateWindows");N(turn,"drain");
     }
     if(lower_watch)lower_reset(); /* quit decided later in the final turn */
+    manual_disable();
     N(pool,"drain");return 0;
 }
 int main(int argc,char **argv){

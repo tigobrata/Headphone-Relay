@@ -8,7 +8,18 @@ typedef struct {
     unsigned src, sink;
     long seq;
     bool warm;
+    /* Newer monitors only, after another client shared this output:
+       waiting until it hears fresh exclusive sound, then that run's serial.
+       recent: written within PROOF_AGE, so the serial is current. */
+    bool waiting, recent;
+    unsigned resume;
+    /* Newest monitors only, while waiting: the serial of a run of separate
+       fresh notes (see shared_wait). lasting: written within STRIKE_AGE. */
+    unsigned strike;
+    bool lasting;
 } Stream;
+#define PROOF_AGE 0.75
+#define STRIKE_AGE 2.0
 typedef struct {
     bool fresh, live, bus, headset, sameOutput, released, warm;
 } Checks;
@@ -28,6 +39,36 @@ static bool playing(const char *text, double age, Stream *x){
     if(grace){
         if(strncmp(grace," warm=0 ",8)&&strncmp(grace," warm=1 ",8))return false;
         x->warm=grace[6]=='1';
+    }
+    /* Optional. Exactly one decimal of at most nine digits, no leading zero,
+       directly before shared=1. Anything else only blocks a new request. */
+    const char *mark=strstr(text+used," exclusive=");
+    if(mark){
+        const char *v=mark+11;
+        size_t n=strspn(v,"0123456789");
+        unsigned value=0;
+        bool ok=n&&n<=9&&(n==1||*v!='0')&&!strncmp(v+n," shared=1 ",10)&&!strstr(v+n," exclusive=");
+        for(size_t i=0;ok&&i<n;i++)value=value*10+(unsigned)(v[i]-'0');
+        x->resume=ok?value:0;
+        x->waiting=!x->resume;
+        x->recent=age<=PROOF_AGE;
+    }
+    /* Second optional mark, strike=, the same decimal form, only directly
+       before a single exclusive=0 shared=1. An earlier reader sees only
+       exclusive=0 and waits. Never a resume. In any other form it reads as
+       0 and only blocks a new request. */
+    const char *note=strstr(text+used," strike=");
+    if(note){
+        const char *v=note+8;
+        size_t n=strspn(v,"0123456789");
+        unsigned value=0;
+        bool ok=mark&&n&&n<=9&&*v!='0'&&v+n==mark&&!strncmp(mark," exclusive=0 shared=1 ",22)&&
+            !strstr(mark+1," exclusive=")&&!strstr(v," strike=");
+        for(size_t i=0;ok&&i<n;i++)value=value*10+(unsigned)(v[i]-'0');
+        x->strike=ok?value:0;
+        x->resume=0;x->waiting=true;
+        x->recent=age<=PROOF_AGE;
+        x->lasting=ok&&age<=STRIKE_AGE;
     }
     return seq && sscanf(seq," sequence=%ld",&x->seq)==1 && x->seq>0;
 }

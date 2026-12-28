@@ -41,11 +41,18 @@ sw="$support/Headphone Relay Switch"
 mark=$sw/paused
 tmp=$(/usr/bin/getconf DARWIN_USER_TEMP_DIR)
 lock=${tmp}live-airpods-lifecycle.lock
+# Explicit setup may replace only a known earlier Watcher, up to 37.11.
+wnew="$automation/Payload/Watcher"
+wwant='@WATCHER@'
+wold=(7b78235caa0e9c52b9cd812ea48e605c5297ecf57b56b8a2396a88dbdd4df51c c1b728ea276124bd4b34413f3fa732096e99b8dbec1b3255cfdc4fa592e6d3e3 670e82bafec36d95a982d0fe9f4923b14d2f572f5892fcb320122ec9757b77b0 788c4efae3504783fcc166318920cee822cc193886b47c2b8627cab25d5e98a0)
+wbusy='Stop playback and recording and wait for Live to release the AirPods, then choose Set Up again.'
 
 here(){ [[ -e $1 || -L $1 ]]; }
 folder(){ [[ -d $1 && ! -L $1 && -O $1 ]]; }
 plain(){ [[ -f $1 && ! -L $1 && -O $1 && "$(/usr/bin/stat -f %l "$1")" == 1 ]]; }
 plist(){ /usr/bin/plutil -extract "$1" raw -o - "$2" 2>/dev/null; }
+digest(){ local h; h=$(/usr/bin/shasum -a 256 <"$1") || return 1; print -r -- "${h%% *}"; }
+vol(){ /usr/bin/stat -f %d "$1"; }
 loaded(){ /bin/launchctl print "$dom/$1" >/dev/null 2>&1; }
 field(){ /bin/launchctl print "$dom/$1" 2>/dev/null | /usr/bin/awk -v k="$2" '!n && $1 == k && $2 == "=" {sub(/^[^=]*= /, ""); print; n = 1}'; }
 isdisabled(){
@@ -134,9 +141,12 @@ platform(){
     v=$(/usr/bin/sw_vers -productVersion) || return 1
     [[ ${v%%.*} == <-> && ${v%%.*} -ge 15 && "$(/usr/sbin/sysctl -n hw.optional.arm64 2>/dev/null)" == 1 ]]
 }
+# Require the bundled observer for On. Never replace an unfamiliar binary.
+current_watcher(){ plain "$watcher" && [[ "$(digest "$watcher")" == "$wwant" ]]; }
 configured(){
-    [[ "$(plist CFBundleShortVersionString "$dir/Live AirPods.app/Contents/Info.plist")" == 0.3.2 ]] &&
-    (( ${installed[(Ie)$observer]} )) && platform &&
+    [[ "$(plist CFBundleShortVersionString "$dir/Live AirPods.app/Contents/Info.plist")" == 0.3.7 ]] &&
+    [[ "$(plist CFBundleVersion "$dir/Live AirPods.app/Contents/Info.plist")" == 37.17 ]] &&
+    (( ${installed[(Ie)$observer]} )) && current_watcher && platform &&
     [[ "$(/bin/sh "$automation/Payload/Policy.sh" read 2>/dev/null)" == 'false false' ]]
 }
 alive(){
@@ -221,12 +231,132 @@ platform || err 'Automatic Game Mode requires an Apple silicon Mac with macOS 15
 if isdisabled "$observer" && ! (( ${paused[(Ie)$observer]} )); then
     err 'The Game Mode login helper was disabled outside Headphone Relay. Allow it in Login Items, then finish setup.'
 fi
+# ---- Watcher update, setup only, under the lifecycle lock. An existing observer keeps its receipts, so
+# Enable.command reports it enabled and never copies a Watcher. Validation changes nothing; it sets wh and wwas.
+wcheck(){
+    [[ ${#wwant} == 64 && $wwant != *[^0-9a-f]* ]] || err 'This kit was not built correctly. Nothing was changed.'
+    paths && readmark && survey && (( ${installed[(Ie)$observer]} )) && verified "$observer" &&
+        folder "$gm" && plain "$watcher" && [[ -x $watcher ]] ||
+        err 'The Game Mode helper differs from its install receipt. Nothing was changed. See Settings → Maintenance.'
+    wh=$(digest "$watcher") && (( ${wold[(Ie)$wh]} )) ||
+        err 'The installed Game Mode Watcher is not a build this kit can replace. Nothing was changed. Use Off, or Settings → Maintenance → Reset setup.'
+    plain "$wnew" && [[ ! -L $kit/Optional && ! -L $automation && ! -L $automation/Payload &&
+        -x $wnew && "$(digest "$wnew")" == "$wwant" ]] &&
+        /usr/bin/codesign --verify --strict "$wnew" 2>/dev/null ||
+        err 'The bundled Game Mode Watcher failed its integrity or signature check. Use the original kit. Nothing was changed.'
+    if loaded "$observer"; then
+        ! isdisabled "$observer" || err 'The Game Mode helper is still stopping. Run Off, then choose Set Up again. Nothing was changed.'
+        wwas=1
+    elif (( ${paused[(Ie)$observer]} )); then
+        wwas=0
+    else
+        err 'Game Mode is set up, but its observer is not running. Nothing was changed. Choose Settings → Maintenance → Reset setup, then Set Up.'
+    fi
+}
+# Idle as in Stage.zsh, reported by the current launchd PID, or a verified parked monitor. Never with a pending
+# direct route, or while the observer reports playback or an editing hold.
+wquiet(){
+    local m p f=${tmp}live-airpods-monitor.state
+    ! recorded && ! here "$dir/auto-recording" || return 1
+    m=$(monitor)
+    if [[ $m == on ]]; then
+        p=$(field "$label" pid) || return 1
+        [[ $p == <-> ]] && plain "$f" &&
+            /usr/bin/grep -Eq "^$p (idle, AirPods released|awaiting stereo AirPods|paused for handoff|awaiting Live)\$" "$f" &&
+            /usr/bin/grep -Eq '^source=[0-9]+ output=0 keep=0 ' "$f" && ! /usr/bin/grep -q ' capture=1' "$f" || return 1
+    elif [[ $m == off ]]; then
+        /bin/zsh -f "$power" check >/dev/null || return 1
+    else
+        return 1
+    fi
+    if loaded "$observer"; then
+        alive || return 1
+        /usr/bin/awk 'NR == 1 && $3 !~ /^(Playing|Editing)/ {ok = 1} END {exit !ok}' "${tmp}live-audio-gm.state" || return 1
+    fi
+    return 0
+}
+# Saved, restore and new copies, each verified, in one owned folder on the Watcher's volume.
+wprep(){
+    [[ $wbk == "$gm"/Before-Watcher-* ]] && folder "$wbk" && [[ "$(vol "$wbk")" == "$(vol "$watcher")" ]] &&
+    /bin/cp "$watcher" "$wbk/Watcher" && plain "$wbk/Watcher" && [[ "$(digest "$wbk/Watcher")" == "$wh" ]] &&
+    /bin/cp "$wbk/Watcher" "$wbk/Watcher.restore" && plain "$wbk/Watcher.restore" && [[ -x "$wbk/Watcher.restore" ]] &&
+    /usr/bin/cmp -s "$wbk/Watcher" "$wbk/Watcher.restore" && /usr/bin/codesign --verify --strict "$wbk/Watcher.restore" 2>/dev/null &&
+    /bin/cp "$wnew" "$wbk/Watcher.new" && /bin/chmod 700 "$wbk/Watcher.new" && plain "$wbk/Watcher.new" &&
+    [[ "$(digest "$wbk/Watcher.new")" == "$wwant" ]] && /usr/bin/codesign --verify --strict "$wbk/Watcher.new" 2>/dev/null &&
+    /usr/bin/cmp -s "$watcher" "$wbk/Watcher"
+}
+# Start the observer and accept only a fresh report, written at or after $1, from its current launchd PID.
+wstart(){
+    local i
+    verified "$observer" || return 1
+    if ! loaded "$observer"; then /bin/launchctl bootstrap "$dom" "$agents/$observer.plist" 2>/dev/null || true; fi
+    up "$observer" || return 1
+    for i in {1..50}; do
+        if [[ "$(field "$observer" program)" == "$watcher" ]] && alive &&
+           /usr/bin/awk -v t="$1" 'NR == 1 && $2 >= t {ok = 1} END {exit !ok}' "${tmp}live-audio-gm.state"; then
+            return 0
+        fi
+        /bin/sleep 0.2
+    done
+    return 1
+}
+# Restore the previous Watcher, only over our own new copy, and restart only a job that was running. Never returns.
+wundo(){
+    local problem='' t
+    trap '' INT TERM HUP
+    if (( wstep && wwas )); then
+        if loaded "$observer"; then /bin/launchctl bootout "$dom/$observer" 2>/dev/null || true; fi
+        gone "$observer" || gone "$observer" || problem='The Game Mode helper is still stopping.'
+    fi
+    if ! /usr/bin/cmp -s "$watcher" "$wbk/Watcher"; then
+        current_watcher && plain "$wbk/Watcher.restore" && plain "$wbk/Watcher" &&
+            [[ "$(digest "$wbk/Watcher.restore")" == "$wh" ]] &&
+            /usr/bin/cmp -s "$wbk/Watcher.restore" "$wbk/Watcher" && /bin/mv -f "$wbk/Watcher.restore" "$watcher" &&
+            /usr/bin/cmp -s "$watcher" "$wbk/Watcher" || problem+=' The installed Watcher could not be restored and was left as is.'
+    fi
+    if [[ -z $problem ]] && (( wstep && wwas )); then
+        t=$(/bin/date +%s) && wstart "$t" || problem='The previous Watcher is back in place but did not restart.'
+    fi
+    if [[ -n $problem ]]; then err "$1 ${problem# } The saved copy is in $wbk. Run Set Up again, or Off." 1; fi
+    err "$1 The previous Game Mode Watcher was restored. The saved copy is in $wbk" "${2:-1}"
+}
 if [[ $mode == setup ]]; then
+    wneed=0 wwas=0 wstep=0 wh='' wbk='' wt=''
+    # Refuse an unknown, changed, linked or unowned Watcher before Stage.zsh can update or park the monitor.
+    if (( ${installed[(Ie)$observer]} )) && [[ "$(digest "$watcher")" != "$wwant" ]]; then wneed=1; wcheck; fi
     /bin/zsh -f "$kit/MenuBar.zsh" check >&2 || err "Check the menu bar login item before setup."
+    if (( wneed )); then
+        # A running observer must update successfully or roll back before
+        # Stage is allowed to park or update a running audio monitor.
+        /bin/zsh -f "$power" check >/dev/null || err 'Check the monitor installation.'
+        ! here "$dir/auto-recording" || err 'The direct route still needs recovery. Check Settings → Maintenance. Nothing was changed.'
+        wquiet || err "$wbusy Nothing was changed."
+        wbk=$(/usr/bin/mktemp -d "$gm/Before-Watcher-XXXXXXXX") || err 'Could not save the previous Watcher. Nothing was changed.'
+        wprep || err "Could not prepare the Watcher update. The Game Mode helper was not changed. Copies are in $wbk"
+        wquiet || err "$wbusy The Game Mode helper was not changed. Copies are in $wbk"
+        trap 'wundo "Interrupted."' INT TERM HUP
+        if (( wwas )); then
+            wstep=1
+            /bin/launchctl bootout "$dom/$observer" 2>/dev/null || true
+            gone "$observer" || wundo 'The previous Game Mode helper did not stop in time.'
+        fi
+        wstep=2
+        # Atomic rename on the same volume. The saved copy stays where it is.
+        plain "$watcher" && plain "$wbk/Watcher.new" && plain "$wbk/Watcher" &&
+            [[ "$(digest "$watcher")" == "$wh" && "$(digest "$wbk/Watcher.new")" == "$wwant" ]] &&
+            /usr/bin/cmp -s "$watcher" "$wbk/Watcher" && /bin/mv -f "$wbk/Watcher.new" "$watcher" &&
+            plain "$watcher" && [[ -x $watcher && "$(digest "$watcher")" == "$wwant" ]] &&
+            /usr/bin/codesign --verify --strict "$watcher" 2>/dev/null || wundo 'Could not replace the Watcher.'
+        if (( wwas )); then
+            wt=$(/bin/date +%s) && wstart "$wt" || wundo 'The updated Game Mode helper did not start and report in time.'
+        fi
+    fi
     rc=0
     /bin/zsh -f "$kit/Stage.zsh" --park >&2 || rc=$?
+    if (( rc && wneed )); then wundo 'Audio setup did not finish.' "$rc"; fi
     if (( rc == 5 )); then exit 5; fi
     if (( rc )); then err 'Setup is incomplete. Resolve the issue above and try again.' 1; fi
+    trap - INT TERM HUP
 else
     /bin/zsh -f "$power" check >/dev/null || err 'Check the monitor installation.'
     configured || err 'Finish setup in Headphone Relay to enable Game Mode and recording protection.' 4
@@ -237,6 +367,7 @@ abort_start(){
     trap - INT TERM HUP
     if [[ $before == off ]]; then
         pause_all || err 'Check the installed services and retry Off.' 1
+        if [[ $mode == setup ]] && (( wneed && ! wwas )); then wundo "$1"; fi
     fi
     err "$1" 1
 }
@@ -267,6 +398,14 @@ current
 [[ $now == on ]] || abort_start 'Could not verify the audio monitor and Game Mode together.'
 trap - INT TERM HUP
 if [[ $mode == setup ]]; then
+    if (( wneed )); then
+        # Retain exactly one original after a successful update.
+        if folder "$wbk" && plain "$wbk/Watcher" && plain "$wbk/Watcher.restore" &&
+           [[ "$(digest "$wbk/Watcher")" == "$wh" ]] && /usr/bin/cmp -s "$wbk/Watcher" "$wbk/Watcher.restore"; then
+            /bin/unlink "$wbk/Watcher.restore" || say "The extra restore copy is in $wbk"
+        fi
+        say "Updated the Game Mode observer. The previous copy is saved in $wbk"
+    fi
     /bin/zsh -f "$kit/MenuBar.zsh" install >&2 || err 'Audio is on. The menu bar item could not be saved for login. Open Headphone Relay from Applications to use the switch.' 1
 fi
 print on

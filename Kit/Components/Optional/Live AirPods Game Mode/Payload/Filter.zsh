@@ -27,7 +27,13 @@ ready(){
     [[ $pid == <-> && -f "$lock" && ! -L "$lock" && -O "$lock" ]] && /usr/bin/grep -Eq "^$pid( |$)" "$lock"
 }
 if [[ $1 == check ]]; then
-    if ready; then print 'Live Banner Filter is active.'; elif loaded; then print 'Waiting for Accessibility approval or restart.'; else print 'Live Banner Filter is off.'; fi
+    if ready; then
+        if /usr/bin/cmp -s "$exe" 'Live Banner Filter.app/Contents/MacOS/BannerGuard'; then
+            print 'Live Banner Filter is active. It covers Game Mode alerts for all apps while Relay is on.'
+        else
+            print 'An older or different filter is active. To filter Game Mode for all apps, remove the filter in Preferences and enable it again.'
+        fi
+    elif loaded; then print 'Waiting for Accessibility approval or restart.'; else print 'Live Banner Filter is off.'; fi
     exit 0
 fi
 plain(){ [[ -O "$1" && -f "$1" && ! -L "$1" && "$(/usr/bin/stat -f %l "$1")" == 1 ]]; }

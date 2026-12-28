@@ -118,6 +118,12 @@ static int source_state(U dev){
     return live?LIVE:FREE;
 }
 typedef struct {U dev;void *tag;} Client;
+/* A failed/cancelled registration is still owned until Core Audio
+   acknowledges destruction. The monitor must not reset its timing,
+   unmap shared samples or open a replacement if cleanup is uncertain. */
+static void discard_registration(U dev,void *tag){
+    if(AudioDeviceDestroyIOProcID(dev,tag))_exit(75);
+}
 static Status start(Client *c,U dev,IOProc fn){
     if(!dev||c->dev)return -1;
     void *tag=NULL;Status s=AudioDeviceCreateIOProcID(dev,fn,NULL,&tag);
@@ -128,16 +134,18 @@ static Status start(Client *c,U dev,IOProc fn){
         struct{void *tag; U streams,on;} usage={tag,1,0};
         Address addr={'suse',OUTPUT,0};
         s=AudioObjectSetPropertyData(dev,&addr,0,NULL,sizeof usage,&usage);
-        if(s){AudioDeviceDestroyIOProcID(dev,tag);return s;}
+        if(s){discard_registration(dev,tag);return s;}
     }
     s=AudioDeviceStart(dev,tag);
-    if(s){AudioDeviceDestroyIOProcID(dev,tag);return s;}
+    if(s){discard_registration(dev,tag);return s;}
     *c=(Client){dev,tag};return 0;
 }
-static void stop_client(Client *c){
-    if(!c->dev)return;
-    AudioDeviceStop(c->dev,c->tag);AudioDeviceDestroyIOProcID(c->dev,c->tag);
+static bool stop_client(Client *c){
+    if(!c->dev)return true;
+    Status stopped=AudioDeviceStop(c->dev,c->tag);
+    Status removed=AudioDeviceDestroyIOProcID(c->dev,c->tag);
     *c=(Client){0};
+    return !stopped&&!removed;
 }
 static Q nanos(void){struct timespec t;clock_gettime(CLOCK_MONOTONIC,&t);return (Q)t.tv_sec*1000000000+t.tv_nsec;}
 static bool valid(const Buffers *a){

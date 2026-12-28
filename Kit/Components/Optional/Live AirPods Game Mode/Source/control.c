@@ -29,6 +29,7 @@ static bool paths(void){
     return path(state,"live-airpods-monitor.state")&&path(pauseFile,"live-airpods-monitor.pause")&&
            path(status,"live-audio-gm.state");
 }
+#include "manual.h"
 static void release_request(void){
     if(session>=0){
         unlink(lease);close(session);session=-1;
@@ -90,14 +91,82 @@ static void wait_for_change(int q,int fd,int ms){
     }else if(!done)usleep(350000);
     if(fd>=0)close(fd);
 }
-enum Decision { WAIT, STABILIZE, START, EXISTING, HELD, FAILED };
+enum Decision { WAIT, STABILIZE, START, EXISTING, HELD, FAILED, UNKNOWN };
+#define CONFIRM_NS 350000000ULL
+#define LOSS_NS 800000000ULL
+typedef struct { bool engaged; Q absent; } PolicyWatch;
+
+/* Only start when the same output is free of other playback. The monitor
+   can be draining silence after an export while a browser owns the sound.
+   This does not terminate an existing lease or change the audio route. */
+static bool exclusive_start(int monitor){
+    U dev=destination(),ps[512],count=ids(SYSTEM,'prs#',GLOBAL,ps,512);
+    if(!dev||!count||monitor<2)return false;
+    bool seen=false;
+    for(U i=0;i<count;i++){
+        U active=0,devices[128];
+        if(get(ps[i],'piro',GLOBAL,&active,sizeof active)!=sizeof active)return false;
+        if(!active)continue;
+        U n=ids(ps[i],'pdv#',OUTPUT,devices,128);
+        if(!n)return false;
+        for(U j=0;j<n;j++)if(devices[j]==dev){
+            if(integer(ps[i],'ppid')!=(U)monitor)return false;
+            seen=true;
+        }
+    }
+    return seen;
+}
+/* Unknown never authorizes a launch or a positive signal. Once verified,
+   tolerate a short dropout of the policy reading only, as RouteGuard does.
+   All device, Live, lease and user-release checks still take precedence. */
+static bool policy_lost(PolicyWatch *watch,int mode,Q now,Q start){
+    if(mode==1){watch->engaged=true;watch->absent=0;return false;}
+    if(!watch->engaged)return now>=start&&now-start>=8000000000ULL;
+    if(!watch->absent)watch->absent=now;
+    return now>=watch->absent&&now-watch->absent>=LOSS_NS;
+}
+static int wait_until(Q now,Q until,int ms){
+    if(now>=until)return 1;
+    Q step=(until-now+999999ULL)/1000000ULL;
+    return step<(Q)ms?(int)step:ms;
+}
 static enum Decision decide(bool wanted,bool own,bool blocked,int mode,Q now,Q candidate,Q next){
     if(!wanted)return WAIT;
     if(blocked)return FAILED;
     if(own)return HELD;
     if(mode>0)return EXISTING;
-    if(now-candidate<350000000ULL||now<next)return STABILIZE;
+    if(mode<0)return UNKNOWN;
+    if(now<candidate||now-candidate<CONFIRM_NS||now<next)return STABILIZE;
     return START;
+}
+/* Before a new request only. A blip cannot arm a request just because a
+   second app stops: as before, wait for a new playback report. A newer
+   monitor marks every playing report once another client shared the
+   output. Waiting or a stale serial never arms, and a recent new serial of
+   fresh exclusive sound ends the wait at once. The monitor withdraws it
+   if that run ends. The full confirm window still follows.
+   Second way, newest monitors only: strike=N on a waiting report, three
+   separate fresh notes with only that monitor on the output. N alone
+   starts nothing. A recent N holds: the full confirm window runs, START
+   never comes, for at most STRIKE_AGE. The monitor writes the very next
+   serial only on a later fresh note of the same uninterrupted run, at
+   least 480 ms after N. That serial, recent, ends the wait only after this
+   observer held N. Any other recent serial holds anew, from the start of
+   the window. A stale serial, a mark-free report or another client waits.
+   Returns 0 to go on, 1 to wait, 2 to hold. */
+static int shared_wait(Stream *deferred,Stream x,bool sole){
+    if(sole&&x.strike){
+        bool same=deferred->strike&&deferred->pid==x.pid&&deferred->src==x.src&&deferred->sink==x.sink;
+        if(same&&x.recent&&x.strike==(deferred->strike<999999999u?deferred->strike+1:1))return 0;
+        if(same&&x.lasting&&x.strike==deferred->strike)return 2;
+        *deferred=x;
+        if(x.recent)return 2;
+        deferred->strike=0;return 1;
+    }
+    if(!sole||x.waiting||(x.resume&&!x.recent))*deferred=x;
+    else if(x.resume&&x.recent&&x.resume!=deferred->resume)*deferred=(Stream){0};
+    deferred->strike=0;
+    return deferred->pid==x.pid&&deferred->seq==x.seq;
 }
 static const char *reason(Checks s){
     if(s.released)return "Handed off";
@@ -143,7 +212,7 @@ int main(int argc,char **argv){
               live_foreground(source_device(),front),idle_monitor(state)!=0,destination()!=0);
         return 0;
     }
-    if(argc==2&&!strcmp(argv[1],"--observe")){observe(25);return 0;}
+    if(argc==2&&!strcmp(argv[1],"--observe")){observe(45);return 0;}
     if(argc==2&&!strcmp(argv[1],"--check")){
         observe(0);
         return 0;
@@ -162,14 +231,49 @@ int main(int argc,char **argv){
     if(lockfd<0||flock(lockfd,LOCK_EX|LOCK_NB))return 6;
     signal(SIGTERM,finish);signal(SIGINT,finish);signal(SIGHUP,finish);
     int q=kqueue();if(q>=0)fcntl(q,F_SETFD,FD_CLOEXEC);
+    manual_open(q);
     Q candidate=0,next=0,started=0,heartbeat=0;
     Heartbeat beat={0};bool blocked=false;EditSession edit={0};
+    PolicyWatch watch={0};bool manualOnly=false;
+    Stream deferred={0},opening={0};
     while(!done){
         int fd=subscribe(q);
         Q now=nanos();
         Stream x={0}; Checks s=snapshot(state,pauseFile,&x);
+        bool armed=manual_requested();
+        bool force=armed&&!s.released&&manual_target();
         bool fresh=s.fresh&&advancing(&beat,x,now);
         bool audible=eligible_session(s)&&fresh;
+        /* Monitor IDs are local to its process. Never carry the debounce,
+           or an existing request, through a monitor or route replacement. */
+        bool changed=candidate&&fresh&&(x.pid!=opening.pid||x.src!=opening.src||x.sink!=opening.sink);
+        bool replaced=changed&&session>=0;
+        if(changed)candidate=0;
+        bool shared=false,hold=false;
+        if(audible&&(session<0||manualOnly)&&!blocked){
+            unsigned held=deferred.strike;
+            int gate=shared_wait(&deferred,x,exclusive_start(x.pid));
+            /* Confirm on a new note only after the full window. Do not
+               wait out the rest of the window in the silence after it
+               if policy was busy, unknown or the observer woke late. */
+            if(!gate&&x.strike&&(!candidate||now<candidate||now-candidate<CONFIRM_NS||now<next)){
+                deferred=x;
+                gate=2;
+            }
+            /* A pending note series can neither delay a manual request
+               nor take it over when the user turns the override off.
+               A manual start gets its own full confirmation window. */
+            if(gate==2&&(force||session>=0)){
+                if(held&&session<0)candidate=0;
+                deferred.strike=0;
+                gate=1;
+            }
+            shared=gate==1;hold=gate==2;
+            if(shared)audible=false;
+            /* A newly held strike serial, or the original proof after a
+               hold, starts the whole window. Only N+1 keeps N's window. */
+            if(deferred.strike!=held&&(hold||!x.strike))candidate=0;
+        }else deferred.strike=0;
         bool editing=false;
         if(s.warm){
             /* The monitor is passing silence. A radio interruption, handoff or
@@ -178,42 +282,66 @@ int main(int argc,char **argv){
             editing=hold_decision(&edit,session>=0,1,destination(),x.pid,
                 valid&&live_foreground(source_device(),front_pid()),valid,now);
         }else if(!audible)editing=keep_edit(&edit,session>=0,s.released,state,now);
-        if(audible)edit=(EditSession){.owner=x.pid,.sink=destination()};
-        bool desired=audible||editing;
-        if(desired&&!candidate)candidate=now;
+        if(audible&&!hold)edit=(EditSession){.owner=x.pid,.sink=destination()};
+        /* Reuse the one existing session. A manual request is never
+           proof of a real Live stream for the automatic route guard. */
+        bool liveWanted=(audible||editing)&&!replaced;
+        bool desired=liveWanted||force;
+        manualOnly=force&&!liveWanted;
+        if(desired&&!candidate){candidate=now;opening=x;}
         int mode=desired?policy():-1;
-        switch(decide(desired,session>=0,blocked,mode,now,candidate,next)){
+        int delay=editing?400:desired?250:armed?650:8000;
+        /* A hold never starts. It ends on the monitor's next write. */
+        switch(decide(desired,session>=0,blocked,mode,now,candidate,hold?~0ULL:next)){
         case WAIT:
             if(session>=0){release_request();next=now+2000000000ULL;}
             candidate=0;blocked=false;forget(&edit);
-            report(s.released?"Handoff requested. No helper.":"Idle. No Game Mode request.");
+            report(s.released?"Handoff requested. No helper.":armed?
+                "Manual. Waiting for stereo AirPods.":shared?
+                "Waiting for Live playback without other audio.":"Idle. No Game Mode request.");
             break;
-        case EXISTING:report("Game Mode already active. No helper started.");break;
-        case STABILIZE:break;
+        /* A different game's positive signal cannot count toward our
+           startup check. Require the whole window once that signal ends. */
+        case EXISTING:candidate=0;report(manualOnly?"Manual. Game Mode already active.":"Game Mode already active. No helper started.");break;
+        case UNKNOWN:candidate=0;report(manualOnly?"Manual. Game Mode unavailable.":"Game Mode signal unavailable. No helper started.");break;
+        case STABILIZE:{
+            if(manualOnly)report("Manual. Requesting Game Mode.");
+            Q due=candidate+CONFIRM_NS;
+            /* Wake at the actual safety deadline, without polling faster
+               throughout the session. Repeat the full gate on that wake.
+               A hold keeps the normal interval: the report change wakes it. */
+            if(!hold)delay=wait_until(nanos(),due>next?due:next,delay);
+            break;
+        }
         case START:
             if(!done&&request()){
-                started=heartbeat=nanos();
-                report("Playing. Requested Game Mode.");
+                started=heartbeat=nanos();watch=(PolicyWatch){0};
+                report(manualOnly?"Manual. Requesting Game Mode.":"Playing. Requested Game Mode.");
             }else{blocked=true;report("Launch failed. Waiting for the next playback.");}
             break;
         case HELD:
             if(access(lease,F_OK)||(now-heartbeat>=1000000000ULL&&futimes(session,NULL))){
                 release_request();blocked=true;report("Helper stopped. Waiting for the next playback.");
-            }else if(mode==0&&now-started>8000000000ULL){
-                release_request();blocked=true;report("Game Mode did not engage. No more requests this playback.");
+            }else if(policy_lost(&watch,mode,now,started)){
+                release_request();blocked=true;
+                report(watch.engaged?"Game Mode unavailable. Waiting for the next playback.":
+                    "Game Mode did not engage. No more requests this playback.");
             }else{
+                if(watch.absent)delay=wait_until(nanos(),watch.absent+LOSS_NS,delay);
                 if(now-heartbeat>=1000000000ULL)heartbeat=now;
-                if(mode==1&&editing&&s.warm)report("Playing. Game Mode signal on. Verify Bluetooth timing separately.");
+                if(manualOnly)report(mode==1?"Manual. Game Mode signal on.":
+                    mode<0?"Manual. Game Mode unavailable.":"Manual. Requesting Game Mode.");
+                else if(mode==1&&editing&&s.warm)report("Playing. Game Mode signal on. Verify Bluetooth timing separately.");
                 else if(mode==1&&editing)report("Editing in Live. Game Mode retained. AirPods output released.");
                 else if(mode==1)report("Playing. Game Mode signal on. Verify Bluetooth timing separately.");
                 else if(mode<0)report("Playing. Requested Game Mode, signal unavailable.");
                 else report("Playing. Requested Game Mode.");
             }
             break;
-        case FAILED:report("Game Mode unavailable. Waiting for the next playback.");break;
+        case FAILED:report(manualOnly?"Manual. Game Mode unavailable.":"Game Mode unavailable. Waiting for the next playback.");break;
         }
-        wait_for_change(q,fd,editing?400:desired?250:8000);
+        wait_for_change(q,fd,delay);
     }
-    release_request();report("Stopped. No Game Mode request.");return 0;
+    manual_close();release_request();report("Stopped. No Game Mode request.");return 0;
 }
 #endif

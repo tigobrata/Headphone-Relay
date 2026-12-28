@@ -43,21 +43,26 @@ done
 /usr/bin/codesign --verify --strict --all-architectures "$dest"
 /usr/bin/codesign --verify --strict --all-architectures "$incoming"
 [[ "$(/usr/bin/plutil -extract CFBundleIdentifier raw "$incoming/Contents/Info.plist")" == "$label" &&
-   "$(/usr/bin/plutil -extract CFBundleShortVersionString raw "$incoming/Contents/Info.plist")" == 0.3.2 ]] || err 'Missing update.'
+   "$(/usr/bin/plutil -extract CFBundleShortVersionString raw "$incoming/Contents/Info.plist")" == 0.3.7 ]] || err 'Missing update.'
 if /usr/bin/cmp -s "$bin" "$incoming/Contents/MacOS/LiveAirPods"; then print 'Already updated.'; exit 0; fi
-[[ "$(/usr/bin/plutil -extract CFBundleShortVersionString raw "$dest/Contents/Info.plist")" == (0.2.[012]|0.3.0) ]] || err 'Only 0.2.0, 0.2.1, 0.2.2 or 0.3.0 can be updated by this kit.'
+prior=$(/usr/bin/plutil -extract CFBundleShortVersionString raw "$dest/Contents/Info.plist")
+[[ "$prior" == (0.2.[012]|0.3.0|0.3.2|0.3.3|0.3.4|0.3.5|0.3.6) ||
+   ( "$prior" == 0.3.7 && "$(/usr/bin/shasum -a 256 < "$bin" | /usr/bin/awk '{ print $1 }')" == (d1a2f67e27dd7538afec664eee8381276d86b40703745b952d2f657e6a1a299d|82164c8155c407b4fc0b4f197fccfa9fc9c5a7bfb2a0876e6f3c5f1b19a50e21|d4ae2c42850e1a67d08d55cf1c8d6476953428af1f96b7fd7afb4dd84453964b|2edf4f2a1b65dc92eecda0b264c8244790a5b607dbc3afe8dfbcb1647df45cfe|cfd60b6b7ffe51a81dfaed7c70fc76ad0b4fa7ab1eabb9b0ba953f105f895832|f3c249173d133e2ce21b2f260321add5781ea6d1360a2ebba5c77787d5f00007) ) ]] ||
+    err 'This monitor build is not on the upgrade list. Nothing was changed.'
 idle(){
     local first
     first=$(/usr/bin/awk 'NR==1{print $1}' "$file")
     [[ "$first" == <-> ]] &&
     /bin/launchctl print "$svc" | /usr/bin/grep -E "^[[:space:]]*pid = $first$" >/dev/null &&
     /usr/bin/grep -Eq '^[0-9]+ (idle, AirPods released|awaiting stereo AirPods|paused for handoff|awaiting Live)$' "$file" &&
-    /usr/bin/grep -E '^source=[0-9]+ output=0 keep=0 ' "$file" >/dev/null
+    /usr/bin/grep -E '^source=[0-9]+ output=0 keep=0 ' "$file" >/dev/null &&
+    ! /usr/bin/grep -q ' capture=1' "$file" &&
+    [[ ! -e "$dir/auto-recording" && ! -L "$dir/auto-recording" ]]
 }
 idle || err 'Stop Live playback and allow effects to fade. No changes were made.'
 if [[ $# == 1 && "$1" == --check ]]; then print 'Stopped and ready.'; exit 0; fi
 [[ $# == 0 ]] || err 'Unsupported option.'
-safe=$(/usr/bin/mktemp -d "$dir/Before-0.3.2.XXXXXXXX")
+safe=$(/usr/bin/mktemp -d "$dir/Before-0.3.7.XXXXXXXX")
 /usr/bin/ditto "$incoming" "$safe/New.app"
 /usr/bin/codesign --verify --strict --all-architectures "$safe/New.app"
 /bin/cp "$stamp" "$safe/receipt"
@@ -109,7 +114,7 @@ for i in {1..60}; do
     pid=$(/bin/launchctl print "$svc" 2>/dev/null | /usr/bin/awk '$1 == "pid" && $2 == "=" {print $3;exit}') || pid=''
     if [[ "$pid" == <-> && -f "$file" ]] && /usr/bin/grep -Eq "^$pid (idle, AirPods released|playing|awaiting stereo AirPods|paused for handoff|awaiting Live)$" "$file"; then
         trap - EXIT INT TERM HUP
-        print 'Monitor 0.3.2 is running. Live, audio device choices, and project files were left alone.'
+        print 'Monitor 0.3.7 is running. Live, audio device choices, and project files were left alone.'
         print 'Saved the earlier monitor in' "$safe"
         exit 0
     fi

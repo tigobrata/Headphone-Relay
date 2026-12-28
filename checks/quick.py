@@ -1,7 +1,7 @@
 """Isolated check for Switch.command. launchctl, codesign, the temp folder and Power.command are stubs;
 every trial runs in a disposable HOME. Usage: python3 -I -B quick.py [folder containing Switch.command]"""
 from pathlib import Path
-import tempfile,hashlib,subprocess as sp,sys,fcntl,plistlib,os
+import tempfile,hashlib,subprocess as sp,sys,fcntl,plistlib,os,shutil
 here=Path(__file__).resolve().parent
 src=Path(sys.argv[1]) if len(sys.argv)>1 else (here if (here/'Switch.command').exists() else here.parent/'Kit/Components')
 GM,BF,ST='local.live-airpods-game-mode','local.live-airpods-banner-filter','local.live-airpods-stereo'
@@ -49,6 +49,16 @@ with tempfile.TemporaryDirectory(prefix="switch & user's ") as root:
     env={'HOME':str(home),'PATH':'/usr/bin:/bin:/usr/sbin:/sbin','LC_ALL':'C'}
     kit=home/'Kit';kit.mkdir()
     s=(src/'Switch.command').read_text()
+    # Use the signed payload when testing a built kit. For the source-only
+    # mock, pin the same local stand-in in both places.
+    relative=Path('Optional/Live AirPods Game Mode/Payload/Watcher')
+    bundled=kit/relative
+    if (src/relative).is_file():
+        bundled.parent.mkdir(parents=True,exist_ok=True)
+        shutil.copy(src/relative,bundled)
+    else:
+        put(bundled,'watcher')
+    s=s.replace('@WATCHER@',sha(bundled))
     for a,b in [('/bin/launchctl','"$HOME/service"'),('/usr/sbin/sysctl -n hw.optional.arm64','echo 1'),('/usr/bin/sw_vers -productVersion','echo 15.0'),('/usr/bin/getconf DARWIN_USER_TEMP_DIR','"$HOME/tmpStub"'),
                 ('/usr/bin/codesign','"$HOME/codesign"'),('/bin/sleep 0.2','/bin/sleep 0.01')]:
         assert a in s,a;s=s.replace(a,b)
@@ -60,7 +70,7 @@ with tempfile.TemporaryDirectory(prefix="switch & user's ") as root:
     (home/'tmp').mkdir();svc=home/'svc';svc.mkdir()
     sup=home/'Library/Application Support';agents=home/'Library/LaunchAgents';agents.mkdir(parents=True)
     d=sup/'Live AirPods';exe=d/'Live AirPods.app/Contents/MacOS/LiveAirPods';put(exe,'monitor')
-    (exe.parents[1]/'Info.plist').write_bytes(plistlib.dumps({'CFBundleShortVersionString':'0.3.2'}))
+    (exe.parents[1]/'Info.plist').write_bytes(plistlib.dumps({'CFBundleShortVersionString':'0.3.7','CFBundleVersion':'37.17'}))
     policy=kit/'Optional/Live AirPods Game Mode/Payload/Policy.sh'
     put(policy,'#!/bin/sh\necho false false\n')
     beat=home/'tmp/live-audio-gm.state'
@@ -69,7 +79,7 @@ with tempfile.TemporaryDirectory(prefix="switch & user's ") as root:
         beat.write_text(f'{pid} {int(time.time())-age} Idle. No Game Mode request.\n')
     heartbeat()
     base=agents/(ST+'.plist');base.write_bytes(plistlib.dumps({'Label':ST,'ProgramArguments':[str(exe)]}))
-    gm=sup/'Live AirPods Game Mode';watcher=gm/'Watcher';put(watcher,'watcher')
+    gm=sup/'Live AirPods Game Mode';watcher=gm/'Watcher';gm.mkdir();shutil.copy(bundled,watcher)
     (gm/'Live Session.app/Contents/MacOS').mkdir(parents=True)
     (gm/'original').write_text('true false\n')
     launch=gm/'Launch.plist';launch.write_bytes(plistlib.dumps({'Label':GM,'ProgramArguments':[str(watcher),str(gm/'Live Session.app')]}))
@@ -90,6 +100,16 @@ with tempfile.TemporaryDirectory(prefix="switch & user's ") as root:
     def st(l):return (svc/(l+'.loaded')).exists(),(svc/(l+'.disabled')).exists()
     run('check','on');run('bad','unknown',2);run('check','unknown',2,'badsign');run('check','unknown',2,'badpower')
     print('PASS • check reports on, refuses bad action, signature and power preflight failures')
+    info=exe.parents[1]/'Info.plist'
+    live_info=info.read_bytes()
+    for before,build in [('0.3.6','36'),('0.3.7','37.1'),('0.3.7','37.10'),('0.3.7','37.11'),('0.3.7','37.12'),('0.3.7','37.13'),('0.3.7','37.14')]:
+        info.write_bytes(plistlib.dumps({'CFBundleShortVersionString':before,'CFBundleVersion':build}))
+        was=snap()
+        run('check','setup',4)
+        assert 'power on' not in run('on','unknown',4) and snap()==was
+    info.write_bytes(live_info)
+    heartbeat();run('check','on')
+    print('PASS • earlier monitor or different build needs setup without changing state')
     heartbeat(4243);run('check','setup',4)
     heartbeat(age=60);run('check','setup',4)
     heartbeat()

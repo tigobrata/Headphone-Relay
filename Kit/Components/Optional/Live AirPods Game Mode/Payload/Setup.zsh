@@ -136,7 +136,7 @@ print -r -- '@WATCHER@  Watcher' | /usr/bin/shasum -a 256 -c - >/dev/null || die
 print -r -- '@SESSION@  Live Session.app/Contents/MacOS/Session' | /usr/bin/shasum -a 256 -c - >/dev/null || die 'Unexpected Game Mode payload.'
 /usr/bin/codesign --verify --strict Watcher
 /usr/bin/codesign --verify --strict "$app"
-[[ -x "$base/Contents/MacOS/LiveAirPods" && "$(/usr/bin/plutil -extract CFBundleShortVersionString raw "$base/Contents/Info.plist")" == (0.2.[012]|0.3.0|0.3.2) ]] ||
+[[ -x "$base/Contents/MacOS/LiveAirPods" && "$(/usr/bin/plutil -extract CFBundleShortVersionString raw "$base/Contents/Info.plist")" == (0.2.[012]|0.3.0|0.3.2|0.3.3|0.3.4|0.3.5|0.3.6|0.3.7) ]] ||
     die 'Choose Set Up in Headphone Relay first. Game Mode observes the audio monitor.'
 baseReady || die 'The Live AirPods monitor is neither running nor verified as off. Nothing was changed. Choose Set Up in Headphone Relay.'
 savedOnly=0

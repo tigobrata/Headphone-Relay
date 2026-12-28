@@ -1,5 +1,5 @@
 #!/bin/zsh -f
-# Live AirPods uninstaller (0.2.0-0.3.0 installs, parked or running). Double-click (no arguments). Safe to run again.
+# Live AirPods uninstaller (verified installs, parked or running). Double-click (no arguments). Safe to run again.
 # All checks run before any change. Order: Game Mode helper Undo, Power off, --remove-output, move files aside.
 # Saved Before-* folders and unrelated files are never touched.
 emulate -L zsh

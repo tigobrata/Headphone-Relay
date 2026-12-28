@@ -1,4 +1,10 @@
-# Privacy · Headphone Relay 0.3.7 experimental for Ableton Live · build 37.3
+# Privacy · Headphone Relay 0.3.7 experimental for Ableton Live · build 37.17
+
+The monitor uses the default output callback timing. Development tests of power and Bluetooth timing are separate from the installed app.
+
+If another app starts playing, the route guard can check its output against the built-in speaker selected for Mac sound effects. It reads local device information and process activity. It never reads that app’s sound or saves those checks.
+
+Before a change of route, the app checks whether its bundled Game Mode helper holds a temporary file lock. It checks the owning process locally. This adds no audio capture or persistent logs.
 
 Opening the menu bar panel shows the current switch state. Only changing the switch starts or stops monitoring. See [component versions](RELEASE.md#versions-in-this-download).
 
@@ -8,7 +14,11 @@ The app has no analytics, accounts, internet service, remote control server, cod
 
 ## Automatic lower latency
 
-While On, the app checks local monitor reports for a quiet pause after sustained playback. A bundled helper checks the active audio clients, selected device, foreground process ID and the existing Game Mode request. For two Live engines it compares their running executable paths locally. It reads no Live project files or session logs. It can temporarily change the one device behind Live AirPods and request Game Mode. It uses a private, local recovery receipt with a digest of the selected device identifier. It opens no microphone and does not read or record audio. The shorter route ends on restoration, handoff, incompatible input or another app taking audio. A failed restoration can leave the receipt for recovery.
+While On, the app checks local monitor reports for a quiet pause after sustained playback. After a group of short sounds, the monitor can add a yes or no indication to its local status report. It saves no hit times or pitches. The same local report indicates whether the preceding update was a regular playback check and how much activity the monitor observed during a short phrase. It can also indicate when a clean playback interval followed an interruption at startup. This data contains no audio, notes or song names. A bundled helper checks the active audio clients, selected device, foreground process ID and the existing Game Mode request. For two Live engines it compares their running executable paths locally. It reads no Live project files or session logs. It can temporarily change the one device behind Live AirPods and request Game Mode. It uses a private, local recovery receipt with a digest of the selected device identifier. It opens no microphone and does not read or record audio. The shorter route ends on restoration, handoff, incompatible input or another app taking audio. A failed restoration can leave the receipt for recovery.
+
+**Force Game Mode** is off by default. When checked, the panel holds a temporary file lock. The watcher checks the lock owner and the playback devices in use. The file stays empty. This mode does not read other apps’ audio, create a recording or store a list of clients. After shared playback, the local monitor report may also include a number that marks continuous sound or a sequence of short sounds while Live has the AirPods to itself. No note names, pitches or audio are written to the report. A request can stay on through silence while the AirPods are selected.
+
+Before a new automatic Game Mode request, the observer checks whether another process is already playing on the selected AirPods. It uses Core Audio client and output identifiers. It does not record what anyone is listening to or keep a history of applications.
 
 ## Setup and recording
 
@@ -18,7 +28,7 @@ While On, the app checks local monitor reports for a quiet pause after sustained
 ## Optional access
 
 - Restoring the built-in mic after a matching idle AirPods reconnect changes the system input for every app. Turning the preference off stops further changes. Select your preferred input in System Settings.
-- The optional banner filter uses broad Accessibility permission to examine notification UI around the helper’s own Game Mode transitions. The filter can miss an alert or dismiss another matching one. Notification text is not retained. Revoke the grant after removal. No Python permission is required for the app.
+- The optional Live Banner Filter uses broad Accessibility permission. While Relay is on, a macOS Game Mode change can trigger a brief check of Notification Center, including when another game is responsible. It checks the banner’s structure and title, attempts Close only on a recognized match and stores no notification text. It can miss an alert or close an identical match. Off stops the filter. Existing filters keep their original scope until explicitly removed and re-enabled. Revoke the grant after removal. No Python permission is required for the app.
 
 ## Menu bar and Dock
 

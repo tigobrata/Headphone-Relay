@@ -148,10 +148,40 @@ static DirectCheck direct_pair_end(DirectRoute *r,DirectPair *g,bool pinned){
     return (DirectCheck){DIRECT_OK,DIRECT_STATUS};
 }
 
+/* A sound effect on the Mac speaker need not interrupt an already settled
+   route. Require exactly one output, even if a property changes between
+   size and data reads. A failed input query cannot prove output-only use. */
+static bool direct_one_output(U proc,U dev){
+    Address a={'pdv#',OUTPUT,0};
+    U bytes=0,actual=0;
+    return !AudioObjectGetPropertyDataSize(proc,&a,0,NULL,&bytes)&&bytes==sizeof actual&&
+        get(proc,a.key,a.scope,&actual,sizeof actual)==sizeof actual&&actual==dev;
+}
+static bool direct_value(U obj,U key,U expected){
+    U value=0;
+    return get(obj,key,GLOBAL,&value,sizeof value)==sizeof value&&value==expected;
+}
+static bool direct_separate_speaker(const DirectRoute *r,U proc,U pid,const char *id){
+    if(!r->written||!r->attached||!r->settled||r->invalidSince||!id[0]||
+       !strcmp(id,"com.apple.replayd")||pid<=1||pid>INT_MAX||pid==(U)getpid()||
+       pid==r->livePid||pid==r->partnerPid||pid==r->readerPid||pid==r->warmMonitor||
+       proc==r->liveProc||proc==r->partnerProc||proc==r->reader)return false;
+    U speaker=0;
+    if(get(SYSTEM,'sOut',GLOBAL,&speaker,sizeof speaker)!=sizeof speaker||!speaker||
+       speaker==r->ap||speaker==r->bus||speaker==r->bh||!direct_one_output(proc,speaker))return false;
+    char uid[256];
+    return direct_value(speaker,'tran','bltn')&&direct_value(speaker,'livn',1)&&
+        direct_value(speaker,'gone',1)&&strprop(speaker,'uid ',uid,sizeof uid)&&
+        !strcmp(uid,"BuiltInSpeakerDevice")&&direct_value(proc,'ppid',pid)&&
+        direct_value(proc,'piri',0)&&direct_value(proc,'piro',1)&&
+        direct_one_output(proc,speaker)&&direct_value(SYSTEM,'sOut',speaker)&&
+        direct_value(SYSTEM,'dOut',r->ap);
+}
+
 /* Whole-system I/O inventory. Allowed: exactly one Live process, output
    only, on `expect` (or `transit` while settling), and the idle monitor
    reader, input only on BlackHole. A settled route can remain in place
-   during system audio capture. Refuse all other inputs and outputs.
+   during supported system capture or separate built-in speaker effects.
    Unpinned (prepare) records identities; pinned requires the same ones.
    Pair mode (r->pair) replaces only the Live rule: one or two Live
    clients, see direct_pair_client/direct_pair_end. All other rules are shared.
@@ -205,10 +235,12 @@ static DirectCheck direct_scan(DirectRoute *r,U bh,U expect,U transit,bool pinne
             k=ids(p,'pdv#',INPUT,devs,16);
             for(U j=0;j<k;j++)if(devs[j]!=bh)return direct_bad(DIRECT_CAPTURE);
             if(!k||!pid)gap=true;
+        }else if(pinned&&expect==r->ap&&!transit&&out&&!in&&direct_separate_speaker(r,p,pid,id)){
+            continue;
         }else if(pinned&&r->settled&&in&&!out&&!strcmp(id,"com.apple.replayd")){
             /* One physical output already, no monitor copy. Do not bounce
                through the regular relay when macOS begins or ends capture.
-               Keep both unrelated clients and headset use disqualifying. */
+               Keep conflicting clients and headset use disqualifying. */
             if(!pid)return direct_bad(DIRECT_CAPTURE);
             U mic=mic_for(r->ap);
             k=ids(p,'pdv#',INPUT,devs,16);
@@ -325,7 +357,16 @@ static const char *direct_prepare_pair(DirectRoute *r,U warmMonitor,U foreground
     return direct_begin(r);
 }
 
-static const char *direct_attach(DirectRoute *r){
+/* A refusal before any member write. Retire our own unused receipt now, so
+   close has no late write to wait for. A changed receipt stays for close. */
+static const char *direct_refuse(DirectRoute *r){
+    if(!r->written&&match(r->dir,r->uid)&&retire(r->dir))r->marked=false;
+    return direct_fail(r,DIRECT_CHANGED);
+}
+/* `proceed` (NULL for none) is the caller's last check of its own session.
+   It runs after the gate, receipt and capture checks, immediately before
+   the only member write. False: no write, receipt retired, DIRECT_CHANGED. */
+static const char *direct_attach_final(DirectRoute *r,bool (*proceed)(void *),void *context){
     if(!r->prepared||!r->locked||r->marked||r->attached||r->failed)
         return r->failed&&r->why?r->why:DIRECT_SEQUENCE;
     const char *why=direct_gate(r,true);
@@ -334,12 +375,19 @@ static const char *direct_attach(DirectRoute *r){
     r->marked=true;r->attached=true;r->attachedAt=direct_clock();
     U mic=mic_for(r->ap);
     if(destination()!=r->ap||!pristine(r->bus,r->bh)||active_capture()||(mic&&integer(mic,'gone')))
-        return direct_fail(r,DIRECT_CHANGED);
+        return direct_refuse(r);
+    if(proceed&&!proceed(context))return direct_refuse(r);
+    /* The reader can go away while we persist the receipt and validate
+       the session. A cold radio is much slower to attach. Never deliberately
+       initiate a cold switch from the automatic path. */
+    if(r->warmMonitor&&!integer(r->ap,'gone'))return direct_refuse(r);
     /* A rejected write may still land late, so close checks for it either way. */
     r->written=true;
     if(!set_member(r->bus,BH_UID,r->uid))return direct_fail(r,DIRECT_SWITCH);
     return NULL;
 }
+/* Unguarded, for the route tests (single-owner and paired). The session uses direct_attach_final. */
+static const char *direct_attach(DirectRoute *r){return direct_attach_final(r,NULL,NULL);}
 
 /* Non-blocking. NULL while settling or verified. Lost or changed AirPods,
    mic, conflicting capture or I/O and a different Live fail at once.
@@ -361,7 +409,7 @@ static const char *direct_poll(DirectRoute *r){
     if(members==DIRECT_BAD)return direct_fail(r,DIRECT_ROUTE_CHANGED);
     DirectCheck s=direct_scan(r,bh,ap,r->settled?0:bh,true);
     if(s.state==DIRECT_BAD)return direct_fail(r,s.why);
-    /* direct_scan already refuses every unrelated I/O process. The
+    /* direct_scan already refuses conflicting I/O processes. The
        generic detector also counts replayd itself, which we can service
        without any change to an already verified one-member route. */
     if(!r->settled&&other_capture(bh,direct_reader_pid(r)))return direct_fail(r,DIRECT_CAPTURE);

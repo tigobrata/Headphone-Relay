@@ -92,6 +92,7 @@ if [[ "$1" == print-disabled ]]; then
 fi
 if [[ "$1" == bootstrap && "$3" == */local.live-airpods-game-mode.plist ]]; then
     [[ -f "$3" && ! -f "$HOME/gmdisabled" ]] || exit 5
+    if [[ "$SCENARIO" == gmFail && ! -f "$HOME/gmfailed" ]]; then /usr/bin/touch "$HOME/gmfailed"; exit 5; fi
     /usr/bin/touch "$HOME/addon"
     print "18882 $(/bin/date +%s) Idle. No Game Mode request." >"$HOME/tmp/live-audio-gm.state"
     exit 0
@@ -192,6 +193,47 @@ esac''')
     call('Switch','on');verify(True)
     assert addon.exists() and prompts.read_text().splitlines()==['enable','enable']
     print('PASS • canceled approval leaves monitoring parked, setup retry starts both, Off and On need no new approval')
+    # Watcher update on setup. Only this extracted Switch copy accepts a signed stand-in under the 0.2.2 digest.
+    # launchctl stays the stub above, and neither Watcher is ever executed.
+    gmd=d.parent/'Live AirPods Game Mode';watcher=gmd/'Watcher'
+    bundled=ctrl/'Optional/Live AirPods Game Mode/Payload/Watcher'
+    switch=ctrl/'Switch.command';real=switch.read_text()
+    standin=sha(ctrl/'SingleOutput');old022='7b78235caa0e9c52b9cd812ea48e605c5297ecf57b56b8a2396a88dbdd4df51c'
+    assert real.count(old022)==1 and sha(watcher)==sha(bundled)!=standin
+    switch.write_text(real.replace(old022,standin))
+    def older():
+        shutil.copyfile(ctrl/'SingleOutput',watcher);watcher.chmod(0o700)
+    def saves():return sorted(gmd.glob('Before-Watcher-*'))
+    older()
+    assert call('Switch','check',fail=True).startswith('setup\n') and 'Finish setup' in call('Switch','on',fail=True)
+    idle=state.read_text()
+    for busy in ['18881 playing\nsource=1 output=2 keep=2 inputBlocks=99 capture=0\n',idle.rstrip('\n')+' capture=1\n']:
+        state.write_text(busy)
+        assert 'Stop playback' in call('Install',fail=True)
+        assert sha(watcher)==standin and not saves() and addon.exists()
+    state.write_text(idle);autoReceipt.touch()
+    assert 'direct route' in call('Install',fail=True)
+    autoReceipt.unlink()
+    assert sha(watcher)==standin and not saves() and addon.exists()
+    failure=call('Install',fail=True,scenario='gmFail')
+    assert 'previous Game Mode Watcher was restored' in failure,failure
+    assert sha(watcher)==standin and addon.exists() and len(saves())==1;verify(True)
+    (home/'gmfailed').unlink()
+    assert call('Switch','check',fail=True).startswith('setup\n')
+    call('Install');verify(True)
+    assert sha(watcher)==sha(bundled) and call('Switch','check').startswith('on\n')
+    older();call('Switch','off');verify(False)
+    assert not addon.exists() and call('Switch','check',fail=True).startswith('setup\n')
+    call('Install');verify(True)
+    assert sha(watcher)==sha(bundled) and addon.exists() and call('Switch','check').startswith('on\n')
+    assert len(saves())==3 and all(sha(f/'Watcher')==standin for f in saves())
+    switch.write_text(real);older()
+    assert call('Switch','check',fail=True).startswith('setup\n')
+    assert 'not a build this kit can replace' in call('Install',fail=True)
+    assert sha(watcher)==standin and addon.exists() and len(saves())==3
+    shutil.copyfile(bundled,watcher);watcher.chmod(0o700)
+    assert call('Switch','check').startswith('on\n') and prompts.read_text().splitlines()==['enable','enable']
+    print('PASS • observer upgrades, protected audio and recording, rollback after failed startup, unknown build refused')
     call('Power','check')
     rmode=d/'recording-mode';rmode.write_bytes(b'pending')
     for args in [('Manage','off'),('Power','off'),('Uninstall',),('Install',),('Handoff',),('Update Monitor',)]:

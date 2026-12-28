@@ -19,7 +19,8 @@ if [[ $# == 1 && "$1" == --now ]]; then
     print 'Recent Bluetooth history across the Mac over the last ten minutes'
     window=(--last 10m)
 elif [[ $# == 0 ]]; then
-    print 'For 25 seconds, play Live through the AirPods for about 12 seconds, then stop.'
+    print 'This check lasts 45 seconds. Play Live or your usual app through the AirPods. For a manual test, enable Force Game Mode after 5 seconds and disable it after 35.'
+    print 'Allow time for Bluetooth to settle. Early readings can be much higher than later ones.'
     print 'Keep other Bluetooth audio devices idle. This test never presses Play or changes any output.'
     start=$(/bin/date '+%Y-%m-%d %H:%M:%S')
     ./Watcher --observe
@@ -37,5 +38,5 @@ if ((ready)); then
         /usr/bin/awk -v now="$(/bin/date +%s)" 'NR==1 && $2 ~ /^[0-9]+$/ && now >= $2 && now-$2 <= 15 {sub(/^[0-9]+ [0-9]+ /,""); print "Latest observer update   " $0}' "$record"
     fi
 fi
-print 'Compare a fresh delay while Live is playing with the value while idle on the same pair.'
-print 'Game Mode alone cannot prove a reduction. The log describes Bluetooth, excluding Live, plug-ins and much of the audio path.'
+print 'Compare fresh readings on the same pair while the same app is playing, before and after the Game Mode request.'
+print 'Game Mode alone cannot prove a reduction. The log describes Bluetooth, excluding app buffering, plug-ins and much of the audio path.'

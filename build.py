@@ -73,7 +73,7 @@ def build(out,identity='-',test=True):
             universal(images,target)
         def bundle(kind,folder,file,univ=False):
             data=plistlib.loads((src/(kind+'.plist')).read_bytes())
-            if data['CFBundleShortVersionString']!=(version if kind=='panel' else '0.3.2' if kind=='monitor' else '0.3.0'):raise ValueError('version')
+            if data['CFBundleShortVersionString']!=(version if kind in ('panel','session','monitor') else '0.3.0'):raise ValueError('version')
             exe=folder/'Contents/MacOS'/data['CFBundleExecutable']
             exe.parent.mkdir(parents=True)
             (folder/'Contents/Info.plist').write_bytes(plistlib.dumps(data))

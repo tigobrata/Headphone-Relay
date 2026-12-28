@@ -13,6 +13,8 @@ static U partnerTarget,partnerPid;
 static bool failWrite,noList,stalled,busGap,busMissing,liveOn,liveIn,liveListed,liveTwo,liveOnBus,
             readerIn,readerOut,otherIn,otherOut,replayd,micBusy,podsBusy,hfp;
 static U recordInput;
+static bool speakerBusy,missingInputState,mixedOutput;
+static U effectsTarget,moveOnRead,outputQueries;
 static U selected,inputDefault,liveTarget,fsizBus,fsizPods,writes,readerPid;
 static double ratePods,rateBus,rateBH;
 static const char *pods="mock:output";
@@ -37,7 +39,7 @@ static Status graph(U d,const Address *a,U q,const void *ignored,U *size,void *o
     switch(a->key){
     case 'dOut':UINT(selected);
     case 'dIn ':UINT(inputDefault);
-    case 'sOut':UINT(SPEAKER);
+    case 'sOut':UINT(effectsTarget);
     case 'prs#':{
         if(noList)return -1;
         U procs[6],n=0;
@@ -54,7 +56,9 @@ static Status graph(U d,const Address *a,U q,const void *ignored,U *size,void *o
         if(busMissing)BYTES(devs+1,4*sizeof(U));
         BYTES(devs,sizeof devs);
     }
-    case 'piri':UINT(d==LIVE_APP?liveIn:d==LIVE2?partnerMic:d==READER?readerIn:d==OTHER?(otherIn||replayd):0);
+    case 'piri':
+        if(d==OTHER&&missingInputState)return -1;
+        UINT(d==LIVE_APP?liveIn:d==LIVE2?partnerMic:d==READER?readerIn:d==OTHER?(otherIn||replayd):0);
     case 'piro':UINT(d==LIVE_APP?liveOn:d==READER?readerOut:d==OTHER?otherOut:(d==LIVE2||d==WARM||d==THIRD));
     case 'ppid':UINT(d==READER?readerPid:d==LIVE2?partnerPid:100000+d);
     case 'pbid':
@@ -77,6 +81,10 @@ static Status graph(U d,const Address *a,U q,const void *ignored,U *size,void *o
         if(d==WARM&&a->scope==OUTPUT)UINT(badWriter?SPEAKER:PODS);
         if(d==READER&&a->scope==INPUT&&readerIn)UINT(BH);
         if(d==READER&&a->scope==OUTPUT&&readerOut)UINT(PODS);
+        if(d==OTHER&&a->scope==OUTPUT&&otherOut&&mixedOutput){
+            U two[]={SPEAKER,PODS};BYTES(two,sizeof two);
+        }
+        if(d==OTHER&&a->scope==OUTPUT&&otherOut&&out&&moveOnRead&&++outputQueries>=moveOnRead)UINT(PODS);
         if(d==OTHER&&a->scope==OUTPUT&&otherOut)UINT(SPEAKER);
         if(d==OTHER&&a->scope==INPUT&&(otherIn||replayd))UINT(recordInput?recordInput:MIC);
         return -1;
@@ -97,7 +105,7 @@ static Status graph(U d,const Address *a,U q,const void *ignored,U *size,void *o
     case 'livn':UINT(1);
     case 'gone':UINT(d==BUS?liveOn:d==BH?((member==0&&liveOn)||readerIn):
                      d==PODS?((member==1&&liveOn)||podsBusy):d==MIC?micBusy:
-                     d==SPEAKER&&member==2&&liveOn);
+                     d==SPEAKER&&(speakerBusy||(member==2&&liveOn)));
     case 'nsrt':{double v=d==PODS?ratePods:d==BUS?rateBus:d==BH?rateBH:48000;BYTES(&v,sizeof v);}
     case 'fsiz':UINT(d==BUS?fsizBus:d==PODS?fsizPods:512);
     case 'stm#':
@@ -142,6 +150,8 @@ static bool locked_elsewhere(void){
     close(other);return busy;
 }
 static void baseline(void){
+    speakerBusy=missingInputState=mixedOutput=false;
+    effectsTarget=SPEAKER;moveOnRead=outputQueries=0;
     warmWriter=badWriter=reverseLive=partnerMic=partnerGap=partnerMulti=thirdLive=false;
     partnerTarget=0;partnerPid=100000+LIVE2;
     member=0;pending=-1;lag=0;recordInput=0;
@@ -169,6 +179,35 @@ static void test_enter(DirectRoute *r){
 static void restored(DirectRoute *r,U expectedWrites){
     assert(direct_close(r)&&member==0&&writes==expectedWrites&&!exists("recording-mode")&&!locked_elsewhere());
     assert(direct_poll(r)==DIRECT_INACTIVE&&!direct_ready(r));
+}
+static void separate_speaker_tests(void){
+    DirectRoute r;
+    /* No exception during setup or settling, even with a running speaker. */
+    baseline();otherOut=speakerBusy=true;assert(refuse()==DIRECT_OTHER);
+    baseline();assert(!direct_prepare(&r));otherOut=speakerBusy=true;
+    assert(direct_attach(&r)==DIRECT_OTHER);restored(&r,0);
+    baseline();assert(!direct_prepare(&r)&&!direct_attach(&r));otherOut=speakerBusy=true;
+    assert(direct_poll(&r)==DIRECT_OTHER);restored(&r,2);
+    for(int k=0;k<8;k++){
+        test_enter(&r);otherOut=speakerBusy=true;
+        assert(!direct_poll(&r)&&direct_ready(&r)&&member==1&&writes==1);
+        switch(k){
+        case 0:
+            otherOut=speakerBusy=false;
+            assert(!direct_poll(&r)&&direct_ready(&r)&&writes==1);
+            restored(&r,2);continue;
+        case 1:effectsTarget=PODS;break;
+        case 2:missingInputState=true;break;
+        case 3:mixedOutput=true;break;
+        case 4:moveOnRead=2;break;
+        case 5:micBusy=true;break;
+        case 6:selected=SPEAKER;break;
+        case 7:otherIn=true;break;
+        }
+        assert(direct_poll(&r)&&!direct_ready(&r)&&member==1&&writes==1);
+        restored(&r,2);
+    }
+    puts("PASS separate effects speaker only after settling, changes and uncertain clients restore");
 }
 /* Hard conditions while still settling (stalled keeps it unsettled). */
 static const char *hard(int k){
@@ -270,6 +309,53 @@ static void pair_tests(void){
     puts("PASS paired Live, 15 no-write refusals, split rollback, 40 capture and handoff cases in both owner orders");
 }
 
+/* The session's last check, e.g. fresh sound published during the gate. */
+static int finals;static bool finalOk;
+static bool late_check(void *context){
+    DirectRoute *r=context;
+    /* After the gate, receipt and capture checks, before any member write. */
+    assert(r->marked&&!r->written&&exists("recording-mode")&&!writes&&member==0);
+    finals++;return finalOk;
+}
+static bool cold_after_check(void *context){
+    assert(late_check(context));
+    warmWriter=podsBusy=false;
+    return true;
+}
+static void final_tests(void){
+    DirectRoute r;
+    for(int paired=0;paired<2;paired++){
+        if(paired){warm_pair();assert(!direct_prepare_pair(&r,100000+WARM,100000+LIVE_APP));}
+        else{baseline();assert(!direct_prepare(&r));}
+        finals=0;finalOk=false;
+        /* A clean refusal retires the receipt at once. No write, nothing for close to await. */
+        assert(direct_attach_final(&r,late_check,&r)==DIRECT_CHANGED&&finals==1);
+        assert(!r.marked&&!r.written&&!exists("recording-mode")&&!writes&&member==0);
+        assert(direct_poll(&r)==DIRECT_CHANGED&&!direct_ready(&r));
+        assert(direct_close(&r)&&!writes&&member==0&&!locked_elsewhere());
+    }
+    /* A cold sink after the report was accepted cancels both automatic
+       routes before the first write. The old virtual path stays unchanged. */
+    for(int paired=0;paired<2;paired++){
+        warm_pair();liveTwo=paired;
+        assert(!direct_prepare_pair(&r,100000+WARM,100000+LIVE_APP));
+        finals=0;finalOk=true;
+        assert(direct_attach_final(&r,cold_after_check,&r)==DIRECT_CHANGED&&finals==1);
+        assert(!r.marked&&!r.written&&!exists("recording-mode")&&!writes&&member==0);
+        restored(&r,0);
+    }
+    puts("PASS cold radio at the final gate cancels without a member write for one or two clients");
+    /* A gate refusal never reaches the last check. */
+    baseline();assert(!direct_prepare(&r));otherIn=true;finals=0;
+    assert(direct_attach_final(&r,late_check,&r)==DIRECT_CAPTURE&&!finals);restored(&r,0);
+    /* Passing it is the unguarded attach. */
+    baseline();assert(!direct_prepare(&r));finals=0;finalOk=true;
+    assert(!direct_attach_final(&r,late_check,&r)&&finals==1&&writes==1&&member==1&&match(folder,pods));
+    now+=50000000ULL;assert(!direct_poll(&r)&&direct_ready(&r));
+    restored(&r,2);
+    puts("PASS last pre-write check, single and paired: clean refusal retires the receipt, no write");
+}
+
 int main(void){
     assert(load_audio()&&libraries());
     AudioObjectGetPropertyData=graph;AudioObjectGetPropertyDataSize=size_of;
@@ -282,6 +368,8 @@ int main(void){
     DirectRoute r;
 
     pair_tests();
+    final_tests();
+    separate_speaker_tests();
     /* The only permitted overlap is the pinned silent monitor leaving.
        Never report ready while the old output is still open. */
     baseline();podsBusy=warmWriter=true;

@@ -1,6 +1,6 @@
-/* Per-user, opt-in. Only touch the Close action of a Game Mode banner posted
-   just after a local Live AirPods session changes. No clicks, keystrokes or logs
-   of notification contents. Unknown signals and competing games are left alone. */
+/* Optional, per-user. Watch actual Game Mode transitions for all apps while
+   Relay is on. Only invoke Close for a matching Notification Center banner.
+   Never press the default action, send input or persist notification text. */
 #include <unistd.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,12 +12,11 @@
 #include <errno.h>
 #include <time.h>
 #include <dlfcn.h>
-#include <sys/event.h>
+#include <poll.h>
 #include <sys/stat.h>
 #include <sys/file.h>
 typedef void *Ref;
 typedef uint64_t U64;
-typedef struct {int ours,other,nc,frontLive;} Apps;
 static Ref (*sel)(const char*),(*cls)(const char*),(*pool)(void);
 static void (*drain)(Ref),(*drop)(Ref);
 static Ref send;
@@ -39,11 +38,14 @@ static int (*copyAX)(Ref,Ref,Ref*),(*actions)(Ref,Ref*),(*perform)(Ref,Ref),(*li
 static bool (*trusted)(void);
 extern int proc_pidpath(int,void*,uint32_t);
 extern uint32_t notify_register_check(const char*,int*),notify_get_state(int,U64*);
-static char watcher[PATH_MAX],session[PATH_MAX],state[PATH_MAX],root[PATH_MAX];
+extern uint32_t notify_register_file_descriptor(const char*,int*,int,int*);
+static char watcher[PATH_MAX],state[PATH_MAX],root[PATH_MAX];
+static const char modeKey[]="com.apple.system.console_mode_changed";
+static const char centerPath[]="/System/Library/CoreServices/NotificationCenter.app/Contents/MacOS/NotificationCenter";
 static int token=-1;
 static int mode(void){
     U64 s=0;
-    if(token==-1&&notify_register_check("com.apple.system.console_mode_changed",&token))return -1;
+    if(token==-1&&notify_register_check(modeKey,&token))return -1;
     return notify_get_state(token,&s)?-1:(s!=0);
 }
 static bool load(void){
@@ -62,36 +64,46 @@ static bool load(void){
     const char *home=getenv("HOME");
     if(!home||!confstr(_CS_DARWIN_USER_TEMP_DIR,root,sizeof root))return false;
     return snprintf(watcher,sizeof watcher,"%s/Library/Application Support/Live AirPods Game Mode/Watcher",home)<(int)sizeof watcher &&
-           snprintf(session,sizeof session,"%s/Library/Application Support/Live AirPods Game Mode/Live Session.app/Contents/MacOS/Session",home)<(int)sizeof session &&
            snprintf(state,sizeof state,"%slive-audio-gm.state",root)<(int)sizeof state;
 }
 static bool same(int pid,const char *path){
     char s[4096];return pid>1&&proc_pidpath(pid,s,sizeof s)>0&&!strcmp(s,path);
 }
-static bool flag(Ref bundle,const char *key){
-    Ref val=ARG(bundle,"objectForInfoDictionaryKey:",str(key));
-    if(!val||!CALL(bool,val,0,Ref)(val,sel("respondsToSelector:"),sel("boolValue")))return false;
-    return CALL(bool,val,0)(val,sel("boolValue"));
+/* Resolve only Notification Center. Do not enumerate games or the front app. */
+static int center(void){
+    runLoop(*defaultMode,0.002,0);
+    Ref apps=ARG(cls("NSRunningApplication"),"runningApplicationsWithBundleIdentifier:",str("com.apple.notificationcenterui"));
+    if(NUMBER(apps,"count")!=1)return 0;
+    Ref p=OBJ(apps,"firstObject");
+    int pid=CALL(int,p,0)(p,sel("processIdentifier"));
+    return same(pid,centerPath)?pid:0;
 }
-static Apps apps(void){
-    Ref w=OBJ(cls("NSWorkspace"),"sharedWorkspace");
-    runLoop(*defaultMode,0.002,0); /* NSWorkspace updates its app list on the main run loop. */
-    Ref list=OBJ(w,"runningApplications");Apps a={0};
-    a.frontLive=!strcmp(utf(OBJ(OBJ(w,"frontmostApplication"),"bundleIdentifier")),"com.ableton.live");
-    long n=NUMBER(list,"count");
-    if(n<=0||n>2500){a.other=1;return a;}
-    for(long i=0;i<n;i++){
-        Ref p=CALL(Ref,list,0,long)(list,sel("objectAtIndex:"),i);
-        const char *bid=utf(OBJ(p,"bundleIdentifier"));
-        int pid=CALL(int,p,0)(p,sel("processIdentifier"));
-        if(!strcmp(bid,"com.apple.notificationcenterui")){a.nc=pid;continue;}
-        if(!strcmp(bid,"local.live-airpods-game-session")&&same(pid,session)){a.ours++;continue;}
-        Ref url=OBJ(p,"bundleURL");if(!url)continue;
-        Ref b=ARG(cls("NSBundle"),"bundleWithURL:",url);if(!b)continue;
-        const char *cat=utf(ARG(b,"objectForInfoDictionaryKey:",str("LSApplicationCategoryType")));
-        if(strcasestr(cat,"games")||flag(b,"GCSupportsGameMode")||flag(b,"LSSupportsGameMode"))a.other=1;
-    }
-    return a;
+static double now(void){struct timespec t;clock_gettime(CLOCK_MONOTONIC,&t);return t.tv_sec+1.e-9*t.tv_nsec;}
+static bool valid_report(const char *data,long long t,int *owner){
+    long long stamp=0;int pid=0,offset=0;
+    if(sscanf(data,"%9d %12lld %n",&pid,&stamp,&offset)!=2||pid<2||!offset||
+       !data[offset]||stamp<=0||stamp>t||t-stamp>18||!strncmp(data+offset,"Stopped.",8))return false;
+    *owner=pid;return true;
+}
+static int active_watcher(void){
+    int fd=open(state,O_RDONLY|O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC);
+    if(fd<0)return 0;
+    struct stat s;
+    char data[256]={0};
+    bool safe=!fstat(fd,&s)&&s.st_uid==getuid()&&S_ISREG(s.st_mode)&&s.st_nlink==1&&
+        !(s.st_mode&077)&&s.st_size>0&&s.st_size<(off_t)sizeof data&&read(fd,data,sizeof data-1)==s.st_size;
+    close(fd);
+    int pid=0;
+    return safe&&valid_report(data,time(NULL),&pid)&&same(pid,watcher)?pid:0;
+}
+typedef struct {int owner,nc,on;double until;} Window;
+static Window window;
+static bool transition(int before,int after){
+    return (before==0&&after==1)||(before==1&&after==0);
+}
+static bool allowed(Window w,double at,int owner,int nc,int signal){
+    return w.owner>1&&w.owner==owner&&w.nc>1&&w.nc==nc&&w.on==signal&&
+        (signal==1||signal==0)&&at<w.until;
 }
 static Ref attr(Ref x,const char *key){
     Ref value=NULL;return copyAX(x,str(key),&value)?NULL:value;
@@ -136,8 +148,11 @@ static int close_one(Ref e,int on){
         Ref a=at(acts,i);
         if(!close_action(utf(a)))continue;
         /* Revalidate right before the one targeted action. Never press the default action. */
-        Apps p=apps();
-        if(p.frontLive&&!p.other&&p.ours==on&&mode()==on&&banner(e,on))result=perform(e,a)==0?1:-1;
+        if(banner(e,on)&&trusted()&&same(window.nc,centerPath)){
+            int owner=active_watcher(),signal=mode();
+            if(on==window.on&&allowed(window,now(),owner,window.nc,signal))
+                result=perform(e,a)==0?1:-1;
+        }
         break;
     }
     drop(acts);return result;
@@ -161,41 +176,6 @@ static int scan(int nc,int on,int act){
     limitAX(app,.075f);
     int left=48,found=search(app,0,on,act,&left);drop(app);return found;
 }
-static double now(void){struct timespec t;clock_gettime(CLOCK_MONOTONIC,&t);return t.tv_sec+1.e-9*t.tv_nsec;}
-enum Signal{MISSING,REST,OWN,BLOCKED};
-static enum Signal read_signal(int *owner){
-    int fd=open(state,O_RDONLY|O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC);
-    if(fd<0)return MISSING;
-    struct stat s;
-    char data[256]={0},note[140]={0};
-    bool safe=!fstat(fd,&s)&&s.st_uid==getuid()&&S_ISREG(s.st_mode)&&s.st_nlink==1&&
-        s.st_size>0&&s.st_size<(off_t)sizeof data&&read(fd,data,sizeof data-1)==s.st_size;
-    close(fd);
-    int pid=0;long stamp=0;
-    if(!safe||sscanf(data,"%d %ld %139[^\n]",&pid,&stamp,note)!=3||!same(pid,watcher))return MISSING;
-    *owner=pid;
-    if(!strncmp(note,"Idle.",5)||!strncmp(note,"Handoff requested.",18)||!strncmp(note,"Stopped.",8))
-        return REST;
-    if((!strcmp(note,"Playing. Game Mode signal on. Verify Bluetooth timing separately.")||
-        !strcmp(note,"Editing in Live. Game Mode retained. AirPods output released."))&&
-       stamp<=time(NULL)&&time(NULL)-stamp<=7)return OWN;
-    return BLOCKED;
-}
-static bool allowed(int prev,int next,int sameWatcher,int held,int own,int games,int signal){
-    if(!sameWatcher||games||signal<0)return false;
-    if(next==OWN)return prev!=OWN&&own==1&&signal==1;
-    return prev==OWN&&next==REST&&held&&own==0&&signal==0;
-}
-static void wait_event(int q,int ms){
-    int fd=open(state,O_EVTONLY|O_NOFOLLOW|O_CLOEXEC);
-    if(q>=0&&fd>=0){
-        struct kevent e;
-        EV_SET(&e,fd,EVFILT_VNODE,EV_ADD|EV_CLEAR|EV_ONESHOT,NOTE_DELETE|NOTE_RENAME|NOTE_WRITE,0,NULL);
-        struct timespec limit={ms/1000,(ms%1000)*1000000L};
-        if(kevent(q,&e,1,&e,1,&limit)<0)usleep(60000);
-    }else usleep(300000);
-    if(fd>=0)close(fd);
-}
 #ifndef UNIT_TEST
 int main(int argc,char **argv){
     if(!load())return 2;
@@ -210,9 +190,8 @@ int main(int argc,char **argv){
         check(options);usleep(300000);drain(p);return 0;
     }
     if(argc==2&&!strcmp(argv[1],"--check")){
-        Apps a=apps();int pid=0;
-        printf("Accessibility=%d gameObserver=%d helper=%d otherGame=%d center=%d mode=%d\n",
-            trusted(),read_signal(&pid)!=MISSING,a.ours,a.other,a.nc>0,mode());
+        printf("Accessibility=%d gameObserver=%d center=%d mode=%d\n",
+            trusted(),active_watcher()>1,center()>1,mode());
         drain(p);return 0;
     }
     if(argc==2&&!strcmp(argv[1],"--login")){
@@ -230,39 +209,40 @@ int main(int argc,char **argv){
         sleep(1);
     }
     if(ftruncate(lock,0)==0)dprintf(lock,"%d\n",getpid());
-    int q=kqueue(),pid=0,last=read_signal(&pid),owner=pid;
-    int held=0,on=0,previous=last,watch=0,nc=0,armed=0;
-    double until=0;
-    while(true){
-        int next=read_signal(&pid);
-        if(next!=last||owner!=pid){
-            previous=last;watch=(owner==pid)&&(next==OWN||(next==REST&&last==OWN&&held));
-            on=next==OWN;armed=0;until=now()+1.95;
-            if(next!=REST)held=0;
-            last=next;owner=pid;
+    /* Listen to the mode signal, never to the notification database.
+       Skip anything already visible at startup. No AX traversal at idle.
+       A periodic read covers missed notifications and macOS sleep. */
+    int fd=-1,notice=-1;
+    if(notify_register_file_descriptor(modeKey,&fd,0,&notice))fd=-1;
+    int last=mode();
+    for(;;){
+        int duration=window.owner?45:fd>=0?8000:450;
+        struct pollfd item={.fd=fd,.events=POLLIN};
+        int r=poll(&item,fd>=0?1:0,duration);
+        if(r<0){if(errno==EINTR)continue;return 6;}
+        if(r>0){
+            int event;
+            if(!(item.revents&POLLIN)||read(fd,&event,sizeof event)!=sizeof event)return 6;
         }
-        if(watch&&now()<until){
-            p=pool();
-            if(!armed){
-                Apps a=apps();nc=a.nc;
-                if(a.other||!a.frontLive)watch=held=0;
-                else if(nc&&allowed(previous,next,1,held,a.ours,a.other,mode())){
-                    held=on;
-                    /* Ignore a banner already visible when this transition was detected. */
-                    if(scan(nc,on,0))watch=0;
-                    else armed=1;
-                }
-            }else{
-                int closed=scan(nc,on,1);
-                if(closed){
-                    watch=0;
-                    char stamp[120];int length=snprintf(stamp,sizeof stamp,"%d %lld %s %s\n",getpid(),(long long)time(NULL),on?"start":"stop",closed>0?"dismissed":"abstained");
-                    if(length>0&&length<(int)sizeof stamp&&pwrite(lock,stamp,length,0)==length)ftruncate(lock,length);
-                }
+        int next=mode();
+        if(next!=last){
+            window=(Window){0};
+            if(transition(last,next)){
+                int owner=active_watcher();
+                if(owner&&trusted())window=(Window){owner,0,next,now()+4.25};
             }
-            drain(p);
-        }else watch=0;
-        wait_event(q,watch?45:750);
+            last=next;
+        }
+        if(!window.owner)continue;
+        if(now()>=window.until||window.owner!=active_watcher()||!trusted()){
+            window=(Window){0};continue;
+        }
+        p=pool();
+        if(!window.nc)window.nc=center();
+        if(window.nc){
+            if(!same(window.nc,centerPath)||scan(window.nc,next,1))window=(Window){0};
+        }
+        drain(p);
     }
 }
 #endif

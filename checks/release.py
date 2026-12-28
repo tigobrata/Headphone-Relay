@@ -69,6 +69,38 @@ if channel == "experimental-lower-latency":
     with zipfile.ZipFile(package) as archive:
         guard = archive.getinfo("Headphone Relay.app/Contents/Helpers/RouteGuard")
         check(guard.external_attr >> 16 & 0o111, "Guard missing or not executable")
+        kit = "Headphone Relay.app/Contents/Resources/Kit/Components/"
+        gm = "Optional/Live AirPods Game Mode/"
+        mon = archive.getinfo(kit + "Live AirPods.app/Contents/MacOS/LiveAirPods")
+        check(mon.external_attr >> 16 & 0o111, "Audio monitor is not executable")
+        monitor_hash = hashlib.sha256(archive.read(mon)).hexdigest().encode()
+        for name in ("Stage.zsh", "Uninstall.command", "Update Monitor.command"):
+            script = archive.read(kit + name)
+            check(monitor_hash in script and b"@MONITOR@" not in script,
+                  f"{name} must verify the bundled audio monitor")
+        session = archive.getinfo(kit + gm + "Payload/Live Session.app/Contents/MacOS/Session")
+        check(session.external_attr >> 16 & 0o111, "Game Mode session is not executable")
+        digest = hashlib.sha256(archive.read(session)).hexdigest().encode()
+        setup = archive.read(kit + gm + "Payload/Setup.zsh")
+        check(digest in setup and b"@SESSION@" not in setup, "Game Mode session digest differs from setup")
+        for entry in (session, guard):
+            check(b"--during-live-ready" in archive.read(entry), "Session readiness protocol missing")
+        observer = archive.getinfo(kit + gm + "Payload/Watcher")
+        check(observer.external_attr >> 16 & 0o111, "Game Mode observer is not executable")
+        panel_image = archive.read("Headphone Relay.app/Contents/MacOS/LiveAirPodsSetup")
+        check(b"Force Game Mode*" in panel_image and b"* Stays on through pauses." in panel_image and "Force Game Mode" in readme,
+              "Missing the manual choice or its documentation")
+        check(all(b"live-audio-gm.manual" in code for code in (panel_image, archive.read(observer))),
+              "Panel and observer must both implement the manual request")
+        check(b" exclusive=" in archive.read(mon) and b" exclusive=" in archive.read(observer),
+              "Missing shared playback confirmation")
+        check(all(b" strike=" in archive.read(entry) for entry in (mon, observer)),
+              "Missing short-note confirmation")
+        digest = hashlib.sha256(archive.read(observer)).hexdigest().encode()
+        for name in ("Switch.command", gm + "Payload/Setup.zsh", gm + "Check Latency.command"):
+            script = archive.read(kit + name)
+            check(digest in script and b"@WATCHER@" not in script,
+                  f"{name} must verify the bundled Game Mode observer")
     check("✓ Lower latency" in readme and "Standard audio" in readme and "**Off**" in readme,
           "Document the automatic route, fallback and exit")
     ui = read("Kit/Components/Source/Launcher.c")

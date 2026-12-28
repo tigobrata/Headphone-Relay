@@ -8,6 +8,22 @@
 
 ## 0.3.7 · Experimental lower latency
 
+- **Build 37.17** restores the standard monitor’s full callback budget without adding a buffer block. The shorter path checks that the AirPods stream is still running just before switching. Settings marks the modes that stay on during silence. The optional banner filter now covers all games while Relay is on. Existing users can choose the broader scope by removing and enabling the filter again. See [measurements and remaining limits](RELEASE.md#switching-and-pauses).
+- **Build 37.16** (local timing experiment, retired in 37.17) — The standard monitor can pick up a newer audio block by reading closer to the output deadline. Live keeps its 512 samples at 48 kHz. The shorter route and the wireless setting stay the same. Timing tests used silence. A listening test is pending.
+- **Build 37.15** can switch to the shorter route during an edit after two groups of separated hits. A late audio block during the pause cancels this new check. The app and monitor both show build 37.15.
+- **Build 37.14** keeps the shorter route when another app plays only through the separate built-in speaker selected for Mac sound effects. Live stays on AirPods. This build retains the 37.13 audio monitor.
+- **Build 37.13** checks for the shorter route sooner when you pause to edit. It checks again for resumed playback, handoff and recording just before it asks macOS to switch. The audio buffer stays at 512 samples.
+- **Build 37.12** can request Game Mode for repeated short notes after another app stops using the AirPods. The audio buffer stays at 512 samples.
+- **Build 37.11** adds **Force Game Mode** to Settings and the Dock menu. It can request Game Mode while other apps play directly to AirPods. It starts unchecked and changes no routing. The automatic mode checks for continued sound in Live after another app releases the AirPods. This can shorten the wait to request Game Mode. The audio buffers and the Bluetooth settings stay the same. Tested only in simulation.
+- **Build 37.10** can make the shorter route available again after an early playback interruption. It requires fresh evidence of clean playback and a quiet edit. A new missed block during the pause cancels the switch. The audio buffers and Bluetooth mode stay the same.
+- **Build 37.9** waits for the replacement Game Mode helper to start during an eligible pause. A failed launch leaves standard audio in place. The 512-sample setting and audio processing are unchanged.
+- **Build 37.8** tries to recover an isolated short sound during an existing queue correction. The buffer, regular playback delay and shorter route stay the same. Tested only in simulation.
+- **Build 37.7** sends the Game Mode request closer to the end of the existing 350 ms safety window. It waits during competing playback at startup and tolerates a brief loss of the system signal during a verified session. Device loss and handoff still take precedence. This build changes the observer, with no change to the audio processing or buffers.
+- **Build 37.6** can recognize two short phrases during the same editing session and try the shorter path after a quiet pause. This local experiment keeps the 512-sample buffer. See [test details](RELEASE.md#what-changed).
+- **Build 37.5** fixes missed lower-latency switches after short phrases. The app waits for real audio progress, recognizes a routine status update immediately before a pause and cancels on an unexplained gap. Live can stay open. [Read the simulated checks and limitations](RELEASE.md#what-changed).
+
+- **Build 37.4** prepares the output callback while the relay fills its existing buffer. A late start can preserve one short attack when the audio that would be skipped is digital silence. This affects the standard route at 48 kHz with 512 samples. Hardware results are pending.
+
 - **Build 37.3** automatically checks a pair of Live instances from the same installation using Live AirPods. Both must follow the selected AirPods before the status changes to Lower latency. A switch of owner, split route or extra client triggers fallback. No change to Live preferences, the audio monitor or the 512-sample buffer.
 
 - **Build 37.2** replaces the manual latency test with a background check during quiet editing after playback. The Dock and Settings show a checkmark only after the faster path is ready. Temporary conflicts keep standard audio running without a dialog. Off, Quit and handoff restore the original output. The monitor, buffer settings and Game Mode components are unchanged.
