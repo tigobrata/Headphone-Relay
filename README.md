@@ -16,9 +16,11 @@ Choose **Live AirPods** once in Ableton Live. When your AirPods switch to your i
 
 [**Try 0.5.0 for Mac · Unified preview with uninstaller**](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/experimental-unified/Headphone-Relay-0.5.0-experimental-with-Uninstaller-macOS.zip) · [Setup and source](https://github.com/tigobrata/Headphone-Relay/tree/experimental-unified) · [Which setting should I use?](FAQ.md#which-setting-should-i-use)
 
-One app lets you choose **Standard** or **Lower Latency** in Live and turn on **Universal** for other apps. Keep your AirPods selected in Mac Sound. The updated optional banner filter can dismiss Game Mode alerts across apps. This preview uses the same audio components as 0.3.7 build 37.17.
+**New in build 50.2** — Choose AirPods in Mac Sound and turn Relay on. **Automatic** requests Game Mode across apps, even during pauses. You can try it without Ableton, BlackHole or microphone access.
 
-Use only one version at a time. All versions share BlackHole and the same Mac-wide Game Mode settings. Keep the matching uninstaller. Test previews on a separate Mac when possible.
+For silent handoff and supported screen recordings in Live, choose [**Set Up Ableton**](https://github.com/tigobrata/Headphone-Relay/tree/experimental-unified#optional-ableton-setup). Only this integration needs BlackHole 2ch. Automatic tries a shorter Live route when safe. The optional banner filter can dismiss Game Mode alerts across apps.
+
+Use one version at a time. They share Mac-wide settings. Keep the uninstaller that came with your download. [Preview setup and upgrade notes](https://github.com/tigobrata/Headphone-Relay/tree/experimental-unified#set-up-once)
 
 <details>
 <summary>Earlier experiments · 0.3.7 and 0.4.0</summary>
