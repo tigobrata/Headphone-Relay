@@ -165,10 +165,10 @@ int main(int argc,char **argv){
         return 3;
     }
     if(running()){
-        dialog("Quit " PRODUCT " first","Choose a different audio output in every app. Quit " PRODUCT " with Command-Q, then reopen this uninstaller.",false);
+        dialog("Quit " PRODUCT " first","Quit " PRODUCT " with Command-Q, then reopen this uninstaller.",false);
         return 3;
     }
-    if(!dialog("Uninstall " PRODUCT "?","Stop playback and select a different output in your audio apps first.\n\nThis removes the relay and login helpers, restores saved Game Mode preferences and moves " PRODUCT " to the Trash. macOS may ask for approval. BlackHole, projects and backups stay in place.",true))return 0;
+    if(!dialog("Uninstall " PRODUCT "?","If you use Live AirPods, first choose another output in Ableton.\n\nThis removes the relay and login helpers, restores saved Game Mode preferences and moves " PRODUCT " to the Trash. macOS may ask for approval. Projects, drivers and backups stay in place.",true))return 0;
     char message[8192]={0};
     Obj wait=progress();
     bool removed=!running()&&launch(message,sizeof message);
@@ -185,6 +185,6 @@ int main(int argc,char **argv){
         dialog("Setup removed","The app could not be moved automatically. Quit it, then move the app and this uninstaller to the Trash in Finder.",false);
         return 5;
     }
-    dialog(PRODUCT " removed","BlackHole, your projects and saved backups are untouched. You can move this uninstaller to the Trash.",false);
+    dialog(PRODUCT " removed","Your projects, drivers and saved backups are untouched. You can move this uninstaller to the Trash.",false);
     return 0;
 }

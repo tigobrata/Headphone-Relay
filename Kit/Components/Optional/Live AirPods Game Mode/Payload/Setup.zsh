@@ -8,7 +8,7 @@ payload=${0:A:h}
 cd "$payload"
 die(){ print -u2 -r -- "$*"; exit 1; }
 [[ $EUID -ne 0 ]] || die 'Run as the signed-in user. macOS will request approval only for the two settings.'
-[[ $# == 1 && ( $1 == enable || $1 == undo || $1 == check ) ]] || die 'Choose Set Up in Headphone Relay, or Settings → Maintenance → Reset setup.'
+[[ $# == 1 && ( $1 == enable || $1 == native || $1 == undo || $1 == check ) ]] || die 'Choose Set Up in Headphone Relay, or Settings → Maintenance → Reset setup.'
 action=$1
 label=local.live-airpods-game-mode
 domain=gui/$(/usr/bin/id -u)
@@ -124,7 +124,7 @@ baseReady(){
     [[ "$out" == "$parkedText" ]]
 }
 disclose(){
-    print 'Requires Live audio through the monitor and stereo AirPods as the current Mac output.'
+    print 'Select your stereo AirPods in Mac Sound.'
     print 'This allows other games across the Mac to use Game Mode without full screen or focus until Reset setup.'
     print 'Game Mode can reduce resources for background tasks. It can also display an Apple notification.'
 }
@@ -136,9 +136,18 @@ print -r -- '@WATCHER@  Watcher' | /usr/bin/shasum -a 256 -c - >/dev/null || die
 print -r -- '@SESSION@  Live Session.app/Contents/MacOS/Session' | /usr/bin/shasum -a 256 -c - >/dev/null || die 'Unexpected Game Mode payload.'
 /usr/bin/codesign --verify --strict Watcher
 /usr/bin/codesign --verify --strict "$app"
-[[ -x "$base/Contents/MacOS/LiveAirPods" && "$(/usr/bin/plutil -extract CFBundleShortVersionString raw "$base/Contents/Info.plist")" == (0.2.[012]|0.3.0|0.3.2|0.3.3|0.3.4|0.3.5|0.3.6|0.3.7) ]] ||
-    die 'Choose Set Up in Headphone Relay first. Game Mode observes the audio monitor.'
-baseReady || die 'The Live AirPods monitor is neither running nor verified as off. Nothing was changed. Choose Set Up in Headphone Relay.'
+if [[ $action == native ]]; then
+    # The panel and the system Game Mode helper communicate without a monitor.
+    # This route must never bypass verification of an existing Live installation.
+    for f in "${base:h}" "$base" "${base:h}/installed-by-live-airpods" "${base:h}/Paused.plist" "$agents/local.live-airpods-stereo.plist"; do
+        [[ ! -L "$f" && ( "$f" == "${base:h}" || ! -e "$f" ) ]] || die 'Check the existing Ableton setup first.'
+    done
+    if /bin/launchctl print "$domain/local.live-airpods-stereo" >/dev/null 2>&1; then die 'Check the running Live monitor first.'; fi
+else
+    [[ -x "$base/Contents/MacOS/LiveAirPods" && "$(/usr/bin/plutil -extract CFBundleShortVersionString raw "$base/Contents/Info.plist")" == (0.2.[012]|0.3.0|0.3.2|0.3.3|0.3.4|0.3.5|0.3.6|0.3.7) ]] ||
+        die 'Choose Set Up in Headphone Relay first. Game Mode observes the audio monitor.'
+    baseReady || die 'The Live AirPods monitor is neither running nor verified as off. Nothing was changed. Choose Set Up in Headphone Relay.'
+fi
 savedOnly=0
 if [[ -d "$dir" && -O "$dir" && ! -e "$agent" && ! -e "$orig" ]] && ! shown; then
     savedOnly=1
@@ -241,5 +250,5 @@ if ! startAddon; then
     stopAddon && change undo && retire || die 'Setup did not finish and Game Mode is not enabled. Choose Settings → Maintenance → Reset setup to finish restoring.'
     die 'Could not start the Game Mode observer. The two settings were restored. Choose Set Up to try again.'
 fi
-print 'Game Mode is enabled and starts at login. Play in Live with stereo AirPods selected.'
+print 'Game Mode is enabled and starts at login. Choose stereo AirPods in Mac Sound.'
 print 'Settings → Maintenance → Reset setup restores the original two preferences.'

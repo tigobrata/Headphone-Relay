@@ -111,6 +111,7 @@ def build(out,identity='-',test=True):
         if test:
             for check in ('lifecycle.py','addon.py','filter.py','quick.py','menubar.py'):
                 run(sys.executable,'-I','-B',src/'checks'/check,co)
+            run(sys.executable,'-I','-B',src/'checks/lifecycle.py',co,'--journey')
             for template in sorted(kit.rglob('*.applescript')):
                 run('/usr/bin/osacompile','-o',work/(template.stem+'.scpt'),template)
         for leaf in ('LICENSE','PRIVACY.md','SECURITY.md','NOTICES.md'):

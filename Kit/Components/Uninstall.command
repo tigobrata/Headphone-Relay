@@ -85,8 +85,16 @@ for p in "$agent" "$parked" "$receipt" "$app" "$pref"; do [[ ! -L $p ]] || err "
 # recorded. Never enable a label with a remaining file or running process.
 sw="$support/Headphone Relay Switch"
 mark=$sw/paused
+preference=$sw/mode
 paused=()
 if here "$sw"; then folder "$sw" || err "$linked"; fi
+modeok(){
+    local v
+    plain "$preference" && [[ "$(/usr/bin/stat -f %Lp "$preference")" == 600 && "$(/usr/bin/stat -f %z "$preference")" -le 16 ]] || return 1
+    v=$(<"$preference")
+    [[ $v == (automatic|ableton|universal|mac-automatic|mac-universal) ]] && print -r -- "$v" | /usr/bin/cmp -s - "$preference"
+}
+if here "$preference"; then modeok || err 'Unexpected operating mode record. Nothing was removed.'; fi
 if here "$mark"; then
     plain "$mark" && [[ "$(/usr/bin/stat -f %z "$mark")" -le 128 ]] || err "$linked"
     while IFS= read -r l || [[ -n $l ]]; do
@@ -114,7 +122,8 @@ elif here "$agent" || here "$parked" || here "$app" || loaded; then
 else
     base=0
 fi
-choices=("$pref" "$dir/lower-latency.enabled" "$dir/universal.enabled")
+choices=()
+if (( base )); then choices=("$pref" "$dir/lower-latency.enabled" "$dir/universal.enabled"); fi
 choiceok(){ plain "$1" && [[ ! -s $1 && "$(/usr/bin/stat -f %Lp "$1")" == 600 ]]; }
 for option in "${choices[@]}"; do
     if here "$option"; then choiceok "$option" || err 'Unexpected audio preference. Nothing was removed.'; fi
@@ -129,14 +138,18 @@ if addon; then
     [[ -f $undo && ! -L $undo ]] ||
         err 'The Game Mode helper may be installed, but its Undo.command is missing from this kit. Extract the full kit, then run Uninstall again. Nothing was removed.'
 fi
-rc=0
-"$srcexe" --check-removal || rc=$?
-case $rc in
-(0) rmout=1 ;;
-(9) rmout=0 ;;
-(10) err 'The Live AirPods output is in use or is the default device. Choose another device in Live and in System Settings > Sound, then run Uninstall again. Nothing was removed.' ;;
-(*) err 'Could not check the Live AirPods output safely. Nothing was removed.' ;;
-esac
+rmout=0
+# A native-only install owns no audio device or stereo login override.
+if (( base )); then
+    rc=0
+    "$srcexe" --check-removal || rc=$?
+    case $rc in
+    (0) rmout=1 ;;
+    (9) rmout=0 ;;
+    (10) err 'The Live AirPods output is in use or is the default device. Choose another device in Live and in System Settings > Sound, then run Uninstall again. Nothing was removed.' ;;
+    (*) err 'Could not check the Live AirPods output safely. Nothing was removed.' ;;
+    esac
+fi
 
 # ---- Changes. Every step is safe to repeat; an interruption is finished by running Uninstall again.
 trap 'err "Interrupted. Run Uninstall again to finish." 1' INT TERM HUP
@@ -177,16 +190,20 @@ if (( base )); then
         fi
     done
 fi
-if here "$pause"; then /bin/unlink "$pause" 2>/dev/null || true; fi
-/bin/launchctl enable "$svc" 2>/dev/null || true
-if here "$dir"; then /bin/rmdir "$dir" 2>/dev/null || true; fi
+if (( base )) && here "$pause"; then /bin/unlink "$pause" 2>/dev/null || true; fi
+if (( base )); then /bin/launchctl enable "$svc" 2>/dev/null || true; fi
+if here "$preference"; then
+    modeok && /bin/unlink "$preference" || err 'Check the operating mode record.'
+    /bin/rmdir "$sw" 2>/dev/null || true
+fi
+if (( base )) && here "$dir"; then /bin/rmdir "$dir" 2>/dev/null || true; fi
 /bin/zsh -f "$kit/MenuBar.zsh" remove || err 'Check the menu bar login item before removing the panel.' 1
 trap - INT TERM HUP
 
 if (( base )); then print -r -- "Live AirPods has been removed. The removed app and login item were moved to $bk"
 else print 'Live AirPods is already removed.'; fi
 if (( needundo )); then print 'The Game Mode helper was undone first.'; fi
-if (( ! rmout )); then print 'The audio output was left in place: BlackHole is missing or the device is not one Live AirPods created.'; fi
+if (( base && ! rmout )); then print 'The audio output was left in place: BlackHole is missing or the device is not one Live AirPods created.'; fi
 if here "$dir"; then print 'Saved versions and other files in ~/Library/Application Support/Live AirPods were kept.'; fi
 print 'BlackHole, Live and their preferences were left alone.'
 exit 0

@@ -2,85 +2,93 @@
 
 [**Download the experimental Mac app and uninstaller**](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/experimental-unified/Headphone-Relay-0.5.0-experimental-with-Uninstaller-macOS.zip) · [Setup](#set-up-once) · [FAQ](https://github.com/tigobrata/Headphone-Relay/blob/main/FAQ.md) · [Uninstall](#uninstall) · [Tests](RELEASE.md) · [Version history](CHANGELOG.md)
 
-One menu bar switch controls Headphone Relay. Click the headphones to see the switch. Open the app’s gear menu to choose how you listen.
+Choose your AirPods in Mac Sound. Turn on Headphone Relay once. It asks macOS for Game Mode across apps to reduce Bluetooth delay, even through pauses. Close the window and keep listening. Click the headphones in the menu bar whenever you want the switch.
 
-**Experimental · build 50.1.** [0.3.6 remains the latest stable download](https://github.com/tigobrata/Headphone-Relay/tree/main). This preview keeps the 37.17 audio engine. Choose **About** to check your build.
-
-## Which output do I select?
-
-Choose **your AirPods in Mac Sound**. Choose **Live AirPods inside Ableton Live** if you want Live to keep its audio engine connected during iPhone handoff. Other apps can keep using their normal Mac output.
-
-## Settings
-
-| Setting | When to use it |
-| --- | --- |
-| **Ableton Live → Standard** | The default. Relay monitors Live playback and requests Game Mode when needed. It can stay warm while you edit. |
-| **Ableton Live → Lower Latency** | Try skipping the relay queue. Play, then pause with Live in front so Relay can check the route. **Lower latency active** confirms the switch. **Standard audio** means the regular route is in use. |
-| **Universal** | Keep Game Mode requested for eligible stereo AirPods across apps, even when Live is closed or silent. Combine it with either Live setting. Background work can slow down. [Battery estimates](https://github.com/tigobrata/Headphone-Relay/blob/main/FAQ.md#what-would-that-mean-over-a-workday) |
-| **Hide Game Mode banners** | Let the optional helper dismiss matching Game Mode alerts across all apps, including games. This requires Accessibility permission. |
-
-Universal and Lower Latency start off. Your choices survive Off and the next login. **Off** ends Relay’s requests. With Universal on, the panel needs to stay running, but you can close its window. Use **Release for iPhone** to pause the request and the dedicated Live output.
-
-Universal does not change your output device. Apps on the normal Mac output can fall back to speakers. Silent handoff and recording protection apply only to the dedicated Live route. The system’s Game Mode signal cannot guarantee a particular Bluetooth delay. [How we tested it](RELEASE.md#measurements).
-
-**Previous Universal preview** — 0.4.0 used a dedicated virtual output for one other app. This preview uses the normal AirPods connection for other apps. It doesn’t migrate that older virtual device. Use the matching uninstaller before switching from the [0.4.0 experiment](https://github.com/tigobrata/Headphone-Relay/tree/experimental-universal).
-
-## Hide Game Mode banners
-
-During setup you can opt in, or use **Settings → Hide Game Mode banners** later. Grant Accessibility access only to **Live Banner Filter**. If an older helper is installed or access is missing, choose **Set Up Banner Filter**. A checkmark requires this build’s helper to be running. Reopen Settings after approval.
-
-The filter checks for Game Mode alerts while Relay is on. A banner can flash before dismissal or stay visible if macOS changes the wording or layout. Other notifications stay enabled. Use **Off** to stop the filter or remove it in Settings and revoke its Accessibility permission. [Privacy](PRIVACY.md)
+**Experimental · build 50.2.** [0.3.6 remains the latest stable download](https://github.com/tigobrata/Headphone-Relay/tree/main). This preview keeps the 37.17 audio engine. Choose **About** to check your build.
 
 ## Set up once
 
-**Upgrading?** Stop playback and recording. Quit the old panel before replacing the app. Open the new copy and choose **Set Up** if prompted. Check **About** for build 50.1. macOS can ask again for permission to read the BlackHole input.
+You’ll need AirPods and an Apple silicon Mac running macOS 15 or later. Hardware testing so far is on macOS 26.5.
 
-You’ll need an Apple silicon Mac with macOS 15 or later, AirPods and BlackHole 2ch. Ableton Live is optional. It can run natively or under Rosetta. Hardware testing so far is on macOS 26.5. The download runs without developer tools.
+1. Unzip the download. Drag **Headphone Relay** into **Applications**. Keep the matching uninstaller.
+2. Select your stereo **AirPods** in Mac Sound. Open Headphone Relay and choose **Turn On**.
+3. Review the one-time Game Mode approval. Choose **Done** and play audio as usual.
 
-1. Unzip and move **Headphone Relay** to **Applications**. Keep **Uninstall Headphone Relay** for later. Install [BlackHole 2ch](https://existential.audio/blackhole/) separately and reserve it for Live. Keep your usual Mac input and output.
-2. With playback stopped, open **Headphone Relay** from Applications and choose **Set Up**. Approve the Mac-wide Game Mode changes described below. If macOS asks for microphone access, **Live AirPods** needs it to read the BlackHole virtual input.
-3. **If you use Ableton**, in **Live → Settings → Audio**, choose **Live AirPods (0 In, 2 Out)** as output. Set **48 kHz**, **512 samples** and **Main 1/2**. For playback only, choose **No Device** as input.
-4. Select your stereo AirPods in Mac Sound. For all apps, turn on **Settings → Universal**. Start at low volume. You can close the window.
+**That’s it for everyday listening.** No BlackHole, microphone access or Ableton installation is needed. You can optionally [hide Game Mode banners](#hide-game-mode-banners).
+
+**What you’re approving** — Two Mac-wide settings let other games use Game Mode without focus or full screen, even while Relay is off. Game Mode can slow background work. **Settings → Maintenance → Reset Setup** restores the original values. [Battery estimates](https://github.com/tigobrata/Headphone-Relay/blob/main/FAQ.md#what-would-that-mean-over-a-workday)
+
+**Upgrading?** Pause playback and recording. Quit the old app and replace it in Applications. Choose **Set Up** if prompted. Existing Live installations start in **Ableton Only** unless you had enabled Universal in build 50.1. Choose **Settings → Operating Mode → Automatic** for all apps and automatic shorter routing. If you’re coming from the [0.4.0 Universal experiment](https://github.com/tigobrata/Headphone-Relay/tree/experimental-universal), remove its separate virtual output using its own uninstaller first.
 
 **First launch.** The experimental download has an ad hoc signature and no Apple notarization. If macOS cannot verify the developer, review [Apple’s instructions](https://support.apple.com/en-us/102445). Only if you trust this copy, try opening it once, then use **System Settings → Privacy & Security → Open Anyway** if offered. Stop if macOS reports damage or malware. Leave Gatekeeper enabled.
 
 <details>
 <summary>Verify the ZIP</summary>
 
-SHA-256 of the 0.5.0 build 50.1 download
+SHA-256 of the 0.5.0 build 50.2 download
 
 ```text
-3106338a72f47f3a750cf3826f2992cd2cae67f46874c13abbcf3ac86313c9fe
+df6a02138d45417692139a057525ea7ce3bb548957a6646499dbbdd9ef8d088f
 ```
 
 A matching digest confirms you have the same file. See [security notes](SECURITY.md) for what it can verify.
 
 </details>
 
+## Which output do I select?
+
+Keep the **actual AirPods** selected in Mac Sound. Firefox and other apps can use their normal Mac output. They may play through speakers if the AirPods leave the Mac.
+
+### Optional Ableton setup
+
+For silent iPhone handoff and supported screen recordings, add the dedicated **Live AirPods** output. Ableton Live can run natively or under Rosetta.
+
+1. Install [BlackHole 2ch](https://existential.audio/blackhole/) and reserve it for Live. Keep your usual Mac input and output.
+2. Pause playback and recording. With Relay on, open its gear menu and choose **Set Up Ableton**. If prompted, allow **Live AirPods** microphone access to read the BlackHole virtual input.
+3. In **Live → Settings → Audio**, choose **Live AirPods (0 In, 2 Out)** as output, **48 kHz**, **512 samples** and **Main 1/2**. For playback only, choose **No Device** as input. Start at low volume.
+
+## Settings
+
+Leave **Operating Mode** on **Automatic** for the full experience. Use the other modes only if you want to limit what Relay does.
+
+| Operating Mode | What happens when Relay is on |
+| --- | --- |
+| **Automatic** | The default for new installs. Requests Game Mode for eligible AirPods across apps, including through silence. If you added the Ableton output, Relay also tries a shorter path when it can switch safely during a quiet edit. |
+| **Ableton Only** | Requests Game Mode for Live playback and editing. Keeps the standard Live route. Choosing this without the dedicated output offers to set it up. |
+| **Universal Only** | Requests Game Mode across apps using normal AirPods audio. Pauses the dedicated Live output. Switch back to Automatic to hear Live on that output again. |
+
+**Lower latency active** confirms the shorter path. **Standard audio** means regular monitoring continues. These are status messages. You never need to start a test. Neither a route change nor a Game Mode signal measures the delay at your ears. [Timing and tests](RELEASE.md#measurements)
+
+## Hide Game Mode banners
+
+Choose **Hide Banners** during setup, or **Settings → Hide Game Mode banners** later. Grant Accessibility access only to **Live Banner Filter**. If an older helper is installed or access is missing, choose **Set Up Banner Filter**. Reopen Settings after approval to see the checkmark.
+
+The helper tries to dismiss Game Mode banners across all apps, including games, while Relay is on. A banner can flash or stay visible. Other notifications stay enabled. Use **Off** to stop the filter or remove it in Settings and revoke its Accessibility permission. [Privacy](PRIVACY.md)
+
 ## Switch to your iPhone without reopening Live’s audio settings
 
 Choose **Live AirPods** once in Ableton Live. When your AirPods switch to your iPhone, Live stays connected to that output. Its audio engine can keep running while the relay goes silent. Your session won’t suddenly play through the Mac speakers.
 
-**To listen on your Mac again**, click the speaker icon at the top right of the menu bar and choose your AirPods. If the icon is hidden, choose your AirPods under [**Control Center → Sound**](https://support.apple.com/en-us/108786). Playback returns on the standard route. Leave Live’s output alone. If you chose Lower Latency, Relay checks again during a pause.
+**To listen on your Mac again**, click the speaker icon at the top right of the menu bar and choose your AirPods. If the icon is hidden, choose your AirPods under [**Control Center → Sound**](https://support.apple.com/en-us/108786). Playback returns on the standard route. Leave Live’s output alone. In Automatic, Relay checks for a shorter path again during a pause. Use **Settings → Release for iPhone** to release a busy connection.
 
 ## Normal monitoring
 
 Click the headphones in the menu bar and use the switch inside. Right-click the Dock icon for the same On/Off switch.
 
-**On** starts monitoring at login. Game Mode is requested when Live audio reaches the selected stereo AirPods. With Universal off, connecting headphones alone won’t start it. The standard route can keep the stream active for up to 30 seconds while you edit in Live. A headset call takes priority.
+**On** keeps your selected mode active across logins. The standard route can keep the stream active for up to 30 seconds while you edit in Live. A headset call takes priority.
 
 - **If your AirPods are missing from Sound**, [reconnect them from Control Center → Bluetooth](https://support.apple.com/en-us/104988).
-- **Screen recording** — During supported macOS system recordings the relay tries to keep a single path to the AirPods so the recording gets one copy while you keep listening. A transition can briefly interrupt or overlap audio. Start recording before playback and check a short take. See [recording limits](Kit/Guide.txt).
+- **Screen recording with Live AirPods** — During supported macOS system recordings the relay tries to keep a single path to the AirPods so the recording gets one copy while you keep listening. A transition can briefly interrupt or overlap audio. Start recording before playback and check a short take. See [recording limits](Kit/Guide.txt).
 
-**Off** stops monitoring and the relay’s Game Mode requests. Live stays silent on this output until you turn it on again. Closing the window keeps the menu bar and Dock controls available. They return at login. **Quit Headphone Relay** ends Universal and restores standard routing. Normal automatic monitoring and an enabled banner filter can continue. To stop everything, choose **Off**. Reopen the app from Applications to bring them back.
+**Off** stops Relay’s requests, audio monitor and banner filter. Live stays silent on the dedicated output until you turn it back on. Regular Mac audio keeps playing. The switch remembers your mode across logins.
 
-**What setup changes** — Administrator approval relaxes two Mac-wide Game Mode requirements. Other games can use Game Mode in the background or outside full screen, which can slow other apps. This persists through Off. **Settings → Maintenance → Reset Setup** restores the saved settings. **Uninstall Headphone Relay** also removes the device after you select another Live output.
+Closing the window keeps the app running. **Quit Headphone Relay** releases the global request and restores standard routing. The standard Live monitor and an enabled banner filter can continue working. Use **Off** to stop everything.
 
 ## Uninstall
 
-1. Stop playback and recording. Choose a different output in every open Live instance.
+1. If you use Live AirPods, stop playback and recording and choose a different output in each Live window.
 2. Quit **Headphone Relay** with Command-Q. Open **Uninstall Headphone Relay** from this download.
-3. Confirm **Uninstall**. macOS may ask to restore the saved Game Mode preferences. The uninstaller removes the helpers and login items, checks the dedicated output and moves the matching app to the Trash. BlackHole, projects and backups stay in place.
+3. Confirm **Uninstall**. macOS may ask to restore the saved Game Mode preferences. The uninstaller removes the helpers and login items, checks any installed Live output and moves the matching app to the Trash. BlackHole, projects and backups stay in place.
 
 If you use a different build, open its own **Settings → Maintenance → Uninstall Headphone Relay** before moving that app to the Trash. If you enabled the optional banner filter, remove its Accessibility permission in System Settings.
 

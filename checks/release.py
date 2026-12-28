@@ -90,8 +90,13 @@ if channel == "experimental-unified":
         observer = archive.getinfo(kit + gm + "Payload/Watcher")
         check(observer.external_attr >> 16 & 0o111, "Game Mode observer is not executable")
         panel_image = archive.read("Headphone Relay.app/Contents/MacOS/LiveAirPodsSetup")
-        check(b"Universal*" in panel_image and b"Lower Latency" in panel_image and "Universal" in readme,
-              "Missing the global option or its documentation")
+        titles = ("Operating Mode", "Automatic", "Ableton Only", "Universal Only", "Set Up Ableton")
+        check(all(t.encode() in panel_image and t in readme for t in titles),
+              "Missing a mode, optional Ableton setup or its documentation")
+        check(b"Universal*" not in panel_image and b"Requires BlackHole 2ch" not in panel_image,
+              "Unexpected legacy control or mandatory driver prompt")
+        check(b"$action == native" in setup and b"Setup.zsh\" native" in archive.read(kit+"Switch.command"),
+              "Missing native setup path")
         check(all(b"live-audio-gm.manual" in code for code in (panel_image, archive.read(observer))),
               "Panel and observer must both implement the manual request")
         check(b" exclusive=" in archive.read(mon) and b" exclusive=" in archive.read(observer),
@@ -106,8 +111,10 @@ if channel == "experimental-unified":
     check("Lower latency active" in readme and "Standard audio" in readme and "**Off**" in readme,
           "Document the automatic route, fallback and exit")
     ui = read("Kit/Components/Source/Launcher.c")
-    check("automatic_due()" in ui and "lowerRow(live)" in ui and "choiceRows(menu)" in ui and "latency_ready()" in ui,
+    check("automatic_due()" in ui and "lowerRow(modes)" in ui and "choiceRows(menu)" in ui and "latency_ready()" in ui,
           "Automatic activation and verified status must be available")
+    check(r"\\n" not in ui and '"Hide Banners…")==1001' in ui,
+          "Check onboarding line breaks and require an explicit banner action")
     for title in ("Test Lower Latency", "End Latency Test", "Latency test ended"):
         check(all(title not in text for text in (ui, readme, read("Kit/Guide.txt"))),
               "Remove stale instructions and controls")

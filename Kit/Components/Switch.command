@@ -1,5 +1,5 @@
 #!/bin/zsh -f
-# One lifecycle lock for setup, retry, On and Off. Only setup can request
+# One lifecycle lock for setup, retry, On and Off. Only setup actions can request
 # administrator consent. Check is read-only. Exit 4 requires setup.
 emulate -L zsh
 set -eu
@@ -11,8 +11,13 @@ err(){ say "$1"; print -r -- unknown; exit "${2:-2}"; }
 recording="$HOME/Library/Application Support/Live AirPods/recording-mode"
 recorded(){ [[ -e $recording || -L $recording ]]; }
 if recorded; then err 'Finish recording and choose Restore in Headphone Relay first.' 3; fi
-[[ $# == 1 && ( $1 == on || $1 == off || $1 == setup || $1 == check ) ]] || err 'Usage: Switch.command setup|on|off|check'
+[[ $# == 1 && $1 == (on|off|setup|native|add|live-only|check|status|automatic|ableton|universal) ]] || err 'Use the Headphone Relay switch.'
 mode=$1
+installMode=''
+case $mode in
+    (add) installMode=automatic; mode=setup ;;
+    (live-only) installMode=ableton; mode=setup ;;
+esac
 [[ $EUID != 0 && $UID == $EUID ]] || err 'Run as the signed-in user. Nothing was changed.'
 [[ $HOME == /?* && $HOME != */ && $HOME != *$'\n'* && $HOME != *\\* && -d $HOME && -O $HOME ]] ||
     err 'Unsupported home folder. Nothing was changed.'
@@ -39,6 +44,7 @@ guard=$filter/Contents/MacOS/BannerGuard
 # Kept outside both install folders so Install and Enable never see it as an unknown leftover.
 sw="$support/Headphone Relay Switch"
 mark=$sw/paused
+preference=$sw/mode
 tmp=$(/usr/bin/getconf DARWIN_USER_TEMP_DIR)
 lock=${tmp}live-airpods-lifecycle.lock
 # Explicit setup may replace only a known earlier Watcher, up to 37.11.
@@ -65,7 +71,7 @@ prog(){ if [[ $1 == local.live-airpods-game-mode ]]; then print -r -- "$watcher"
 paths(){
     local p
     folder "$lib" && folder "$support" || return 1
-    for p in "$agents" "$gm" "$sw"; do if here "$p"; then folder "$p" || return 1; fi; done
+    for p in "$agents" "$gm" "$sw" "$dir"; do if here "$p"; then folder "$p" || return 1; fi; done
 }
 # Same receipts Setup.zsh (observer) and Filter.zsh (banner filter) wrote at install time.
 verified(){
@@ -143,9 +149,48 @@ platform(){
 }
 # Require the bundled observer for On. Never replace an unfamiliar binary.
 current_watcher(){ plain "$watcher" && [[ "$(digest "$watcher")" == "$wwant" ]]; }
+# Detect the integration from installed files, never from a saved preference.
+# Partial installs and an orphaned job must go through Power.command verification.
+profile(){
+    integration=native
+    if here "$dir/installed-by-live-airpods" || here "$dir/Live AirPods.app" || here "$parked" || here "$agent" || loaded "$label"; then
+        integration=live
+    elif here "$dir/auto-recording"; then return 1; fi
+    selection=automatic
+    pending=0
+    if here "$preference"; then
+        plain "$preference" && [[ "$(/usr/bin/stat -f %Lp "$preference")" == 600 && "$(/usr/bin/stat -f %z "$preference")" -le 16 ]] || return 1
+        selection=$(<"$preference")
+        [[ $selection == (automatic|ableton|universal|mac-automatic|mac-universal) ]] && print -r -- "$selection" | /usr/bin/cmp -s - "$preference" || return 1
+        # The previous Mac-only choice remains committed until optional setup
+        # finishes. A verified parked monitor may be waiting for a retry.
+        if [[ $selection == mac-* ]]; then
+            selection=${selection#mac-}
+            if [[ $integration == live ]]; then pending=1; fi
+        fi
+    elif [[ $integration == live ]]; then
+        # Older installs stay Live-only unless the user already opted into global requests.
+        local old=$dir/universal.enabled
+        if ! plain "$old" || [[ -s $old || "$(/usr/bin/stat -f %Lp "$old")" != 600 ]]; then selection=ableton; fi
+    fi
+    [[ $integration == live || $selection != ableton ]]
+}
+saveprofile(){
+    local t value=$1
+    if [[ $integration == native || $pending == 1 ]]; then value=mac-$value; fi
+    if ! here "$sw"; then /bin/mkdir -m 700 "$sw" || return 1; fi
+    folder "$sw" && { ! here "$preference" || plain "$preference"; } || return 1
+    t=$(/usr/bin/mktemp "$sw/.mode.XXXXXXXX") || return 1
+    if print -r -- "$value" >"$t" && /bin/mv -f "$t" "$preference"; then return 0; fi
+    /bin/unlink "$t" 2>/dev/null || true
+    return 1
+}
+routing(){ [[ $integration == live && $pending == 0 && $selection != universal ]]; }
 configured(){
-    [[ "$(plist CFBundleShortVersionString "$dir/Live AirPods.app/Contents/Info.plist")" == 0.3.7 ]] &&
-    [[ "$(plist CFBundleVersion "$dir/Live AirPods.app/Contents/Info.plist")" == 37.17 ]] &&
+    if [[ $integration == live ]]; then
+        [[ "$(plist CFBundleShortVersionString "$dir/Live AirPods.app/Contents/Info.plist")" == 0.3.7 ]] &&
+        [[ "$(plist CFBundleVersion "$dir/Live AirPods.app/Contents/Info.plist")" == 37.17 ]] || return 1
+    fi
     (( ${installed[(Ie)$observer]} )) && current_watcher && platform &&
     [[ "$(/bin/sh "$automation/Payload/Policy.sh" read 2>/dev/null)" == 'false false' ]]
 }
@@ -164,11 +209,16 @@ current(){
     local m l
     now=unknown
     paths || { say 'A linked or unexpected Live AirPods folder needs manual review.'; return 0; }
-    /bin/zsh -f "$power" check >/dev/null || return 0
+    profile || { say 'The operating mode could not be verified.'; return 0; }
+    if [[ $integration == live ]]; then /bin/zsh -f "$power" check >/dev/null || return 0; fi
     readmark || { say 'The switch record is unrecognized. See Settings → Maintenance.'; return 0; }
     survey || return 0
-    m=$(monitor)
-    if [[ $m == on ]] && ! here "$mark"; then
+    m=off
+    if [[ $integration == live ]]; then m=$(monitor); fi
+    if ! routing && ! here "$mark"; then
+        [[ $m == off ]] && ! here "$dir/auto-recording" || return 0
+        if configured && alive; then now=on; else now=setup; fi
+    elif [[ $m == on ]] && ! here "$mark"; then
         if configured && alive; then now=on; else now=setup; fi
     elif [[ $m == off ]]; then
         if here "$dir/auto-recording"; then return 0; fi
@@ -177,9 +227,13 @@ current(){
         if configured && (( ${paused[(Ie)$observer]} )); then now=off; else now=setup; fi
     fi
 }
-if [[ $mode == check ]]; then
+if [[ $mode == check || $mode == status ]]; then
     current
-    print -r -- "$now"
+    if [[ $mode == status && $now == (on|off) ]]; then
+        exposed=$integration
+        if (( pending )); then exposed=native; fi
+        print -r -- "$now $selection $exposed"
+    else print -r -- "$now"; fi
     if [[ $now == unknown ]]; then exit 2; fi
     if [[ $now == setup ]]; then exit 4; fi
     exit 0
@@ -191,16 +245,58 @@ zmodload zsh/system || err 'File locking is unavailable. Nothing was changed.'
 if here "$lock"; then plain "$lock" || err 'An unrecognized lock file is in the temporary folder. Nothing was changed.'; else : >>"$lock"; fi
 zsystem flock -t 1 "$lock" 2>/dev/null || err 'Another Live AirPods task is running. Wait for it to finish, then try again. Nothing was changed.'
 if recorded; then err 'Finish recording and choose Restore in Headphone Relay first.' 3; fi
+if [[ $mode == native ]] && folder "$lib" && ! here "$support"; then /bin/mkdir -m 700 "$support"; fi
 paths || err 'A linked or unexpected Live AirPods folder needs manual review. Nothing was changed.'
 readmark || err 'The switch record is unrecognized. Nothing was changed. See Settings → Maintenance.'
 survey || err 'Nothing was changed.'
+profile || err 'The operating mode could not be verified. No changes were made.'
+if [[ $mode == native && $integration != native ]]; then err 'Check the existing Ableton setup first.'; fi
+if [[ -n $installMode ]]; then
+    current
+    [[ $now == on && ( $integration == native || $pending == 1 ) ]] || err 'Check the current setup before adding Ableton.'
+    previousMode=$selection
+fi
+
+# No mode selection can turn a stopped relay on. Keep the global helper
+# running across route changes, and commit only after the monitor agrees.
+if [[ $mode == (automatic|ableton|universal) ]]; then
+    current
+    [[ $now == (on|off) ]] || err 'Check setup before changing the operating mode.'
+    if [[ $mode == ableton && ( $integration != live || $pending == 1 ) ]]; then err 'Set up Ableton first.'; fi
+    if [[ $mode == $selection ]]; then exit 0; fi
+    old=$selection
+    oldPower=off
+    if routing; then oldPower=on; fi
+    selection=$mode
+    newPower=off
+    if routing; then newPower=on; fi
+    rollback(){
+        trap '' INT TERM HUP
+        if [[ $nowBefore == on && $oldPower != $newPower ]]; then
+            /bin/zsh -f "$power" "$oldPower" >&2 || err 'Check the Live output and retry setup.' 1
+        fi
+        saveprofile "$old" || err 'Check the operating mode in Settings.' 1
+        err 'Could not change mode. The previous mode was restored.' 1
+    }
+    nowBefore=$now
+    trap rollback INT TERM HUP
+    if [[ $oldPower != $newPower ]]; then
+        ! here "$dir/auto-recording" && ! here "${tmp}live-airpods-monitor.pause" || err 'Stop recording or resume on the Mac before changing the Live output.'
+        if [[ $now == on ]]; then /bin/zsh -f "$power" "$newPower" >&2 || rollback; fi
+    fi
+    saveprofile "$mode" || rollback
+    current
+    [[ $now == "$nowBefore" && $selection == "$mode" ]] || rollback
+    trap - INT TERM HUP
+    exit 0
+fi
 
 pause_all(){
     local l rc=0 want=()
     readmark && survey || return 1
     trap 'err "Interrupted. Run Off again to finish." 1' INT TERM HUP
     rc=0
-    /bin/zsh -f "$power" off >&2 || rc=$?
+    if [[ $integration == live ]]; then /bin/zsh -f "$power" off >&2 || rc=$?; fi
     if (( rc )); then err 'The monitor was not turned off (see above). The Game Mode jobs were not changed.' $rc; fi
     want=($paused)
     for l in $installed; do
@@ -320,7 +416,12 @@ wundo(){
     if [[ -n $problem ]]; then err "$1 ${problem# } The saved copy is in $wbk. Run Set Up again, or Off." 1; fi
     err "$1 The previous Game Mode Watcher was restored. The saved copy is in $wbk" "${2:-1}"
 }
-if [[ $mode == setup ]]; then
+if [[ $mode == native ]]; then
+    if ! here "$agents"; then /bin/mkdir -m 700 "$agents"; fi
+    folder "$agents" || err 'Check the login items folder.'
+    /bin/zsh -f "$kit/MenuBar.zsh" check >&2 || err 'Check the menu bar login item before setup.'
+    if (( ${installed[(Ie)$observer]} )); then current_watcher || err 'Check the existing Game Mode helper.'; fi
+elif [[ $mode == setup ]]; then
     wneed=0 wwas=0 wstep=0 wh='' wbk='' wt=''
     # Refuse an unknown, changed, linked or unowned Watcher before Stage.zsh can update or park the monitor.
     if (( ${installed[(Ie)$observer]} )) && [[ "$(digest "$watcher")" != "$wwant" ]]; then wneed=1; wcheck; fi
@@ -357,15 +458,25 @@ if [[ $mode == setup ]]; then
     if (( rc == 5 )); then exit 5; fi
     if (( rc )); then err 'Setup is incomplete. Resolve the issue above and try again.' 1; fi
     trap - INT TERM HUP
+    integration=live pending=0
+    if [[ -n $installMode ]]; then selection=$installMode; fi
 else
-    /bin/zsh -f "$power" check >/dev/null || err 'Check the monitor installation.'
+    if [[ $integration == live ]]; then /bin/zsh -f "$power" check >/dev/null || err 'Check the monitor installation.'; fi
     configured || err 'Finish setup in Headphone Relay to enable Game Mode and recording protection.' 4
 fi
-before=$(monitor)
+before=off
+if [[ $integration == live ]]; then before=$(monitor); fi
 [[ $before == on || $before == off ]] || err 'The monitor state could not be verified. Try Off first.'
 abort_start(){
     trap - INT TERM HUP
     if [[ $before == off ]]; then
+        if [[ -n $installMode ]]; then
+            pending=1
+            if /bin/zsh -f "$power" off >&2 && saveprofile "$previousMode"; then
+                current
+                if [[ $now == on ]]; then err 'Ableton setup did not finish. AirPods are still enabled across apps. Retry Set Up Ableton in Settings.' 1; fi
+            fi
+        fi
         pause_all || err 'Check the installed services and retry Off.' 1
         if [[ $mode == setup ]] && (( wneed && ! wwas )); then wundo "$1"; fi
     fi
@@ -386,13 +497,16 @@ for l in $paused; do
         abort_start 'The login items changed. Retry setup.'
     fi
 done
-if [[ $mode == setup ]]; then
+if [[ $mode == native ]]; then
+    /bin/zsh -f "$automation/Payload/Setup.zsh" native >&2 || abort_start 'Game Mode setup did not finish. Retry setup to continue.'
+elif [[ $mode == setup ]]; then
     /bin/zsh -f "$automation/Enable.command" >&2 || abort_start 'Game Mode setup did not finish. Retry setup to continue.'
 fi
 survey && configured || abort_start 'Game Mode setup could not be verified.'
 for i in {1..20}; do if alive; then break; fi; /bin/sleep 0.2; done
 alive || abort_start 'No response from the Game Mode helper. Check Login Items and finish setup.'
-/bin/zsh -f "$power" on >&2 || abort_start 'The monitor did not start.'
+if routing; then /bin/zsh -f "$power" on >&2 || abort_start 'The monitor did not start.'; fi
+if [[ $mode == setup || $mode == native ]]; then saveprofile "$selection" || abort_start 'Could not save your operating mode.'; fi
 writemark || abort_start 'Could not finish saving the switch state.'
 current
 [[ $now == on ]] || abort_start 'Could not verify the audio monitor and Game Mode together.'
@@ -406,6 +520,8 @@ if [[ $mode == setup ]]; then
         fi
         say "Updated the Game Mode observer. The previous copy is saved in $wbk"
     fi
+fi
+if [[ $mode == setup || $mode == native ]]; then
     /bin/zsh -f "$kit/MenuBar.zsh" install >&2 || err 'Audio is on. The menu bar item could not be saved for login. Open Headphone Relay from Applications to use the switch.' 1
 fi
 print on

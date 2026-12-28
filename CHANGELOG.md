@@ -1,5 +1,13 @@
 # Version history · 0.5.0 experimental unified preview
 
+## 0.5.0 · Unified preview · build 50.2
+
+- New installs start in Automatic. Choose your AirPods in Mac Sound, turn Relay on and close the window. No driver or microphone permission is needed for everyday Mac playback.
+- **Set Up Ableton** adds the optional BlackHole-based output for silent handoff, recording protection and automatic shorter routing. An interrupted addition can be retried while the global request stays available.
+- **Operating Mode** replaces the two separate controls. Choose Automatic, Ableton Only or Universal Only. Existing Live installs keep their previous global scope. Select Automatic for the shorter path.
+- Off persists across logins. Switching to Universal Only pauses the Live output. The matching uninstaller skips audio devices on Mac-only installs.
+- Retains the monitor, route guard, Game Mode helpers and banner filter from [build 50.1](https://github.com/tigobrata/Headphone-Relay/tree/233692538db06fa83771a3a9405169da2fc7257b).
+
 ## 0.5.0 · Unified preview · build 50.1
 
 - Choose Standard or Lower Latency in the Ableton Live submenu. Standard is the default.

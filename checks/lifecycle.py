@@ -131,6 +131,7 @@ case "$1" in
  *) exit 99 ;;
 esac''')
     put(home/'hardware',r'''
+print -r -- "$1" >>"$HOME/hardwareCalls"
 case "$1" in
  --release-automatic) /bin/unlink "$HOME/Library/Application Support/Live AirPods/auto-recording" ;;
  --check) [[ "$SCENARIO" != noDriver ]] || exit 3 ;;
@@ -142,6 +143,93 @@ case "$1" in
  *) exit 99 ;;
 esac''')
     ctrl=home/'Components';make(Path(sys.argv[1]),ctrl)
+    if len(sys.argv)>2 and sys.argv[2]=='--journey':
+        mode=d.parent/'Headphone Relay Switch/mode'
+        prompts=home/'prompts'
+        gm=d.parent/'Live AirPods Game Mode'
+        def status(expected):
+            # A real observer refreshes this heartbeat. The fixture has no running processes.
+            if addon.exists():(tmp/'live-audio-gm.state').write_text(f'18882 {int(__import__("time").time())} Idle. No Game Mode request.\n')
+            assert (out:=call('Switch','status').strip())==expected,(out,expected)
+        agent.parent.rmdir()
+        assert 'Canceled' in call('Switch','native',fail=True,scenario='cancel')
+        assert not addon.exists() and not gm.exists() and not d.exists()
+        assert not (home/'hardwareCalls').exists()
+        call('Switch','native',scenario='noDriver')
+        status('on automatic native')
+        assert not d.exists() and not service.exists() and not bus.exists() and not (home/'hardwareCalls').exists()
+        assert prompts.read_text().splitlines()==['enable','enable']
+        call('Switch','ableton',fail=True)
+        status('on automatic native')
+        call('Switch','universal')
+        status('on universal native')
+        call('Switch','off')
+        status('off universal native')
+        call('Switch','automatic')
+        status('off automatic native')
+        call('Switch','on',scenario='noDriver')
+        status('on automatic native')
+        assert not d.exists() and not (home/'hardwareCalls').exists()
+        assert 'BlackHole 2ch' in call('Switch','add',fail=True,scenario='noDriver')
+        status('on automatic native')
+        assert not d.exists() and prompts.read_text().splitlines()==['enable','enable']
+        print('PASS • first launch, cancelled approval, no driver, no audio calls, mode and Off persist, optional driver failure preserves native')
+        before=mode.read_bytes()
+        for bad in [b'anything\n',b'universal\n\n',b'automatic\x00\n']:
+            mode.write_bytes(bad)
+            call('Switch','universal',fail=True)
+            call('Uninstall',fail=True)
+            assert mode.read_bytes()==bad and addon.exists()
+        mode.unlink()
+        sentinel=home/'sentinel';sentinel.write_bytes(before);sentinel.chmod(0o600)
+        mode.symlink_to(sentinel)
+        call('Switch','universal',fail=True);call('Uninstall',fail=True);mode.unlink()
+        os.link(sentinel,mode)
+        call('Switch','universal',fail=True);call('Uninstall',fail=True);mode.unlink()
+        assert sentinel.read_bytes()==before
+        mode.write_bytes(before);mode.chmod(0o600)
+        call('Switch','off')
+        call('Uninstall',scenario='busy')
+        assert not addon.exists() and not mode.exists() and not (home/'gmdisabled').exists()
+        assert not d.exists() and not disabled.exists()
+        print('PASS • malformed, linked and multiply linked mode records refused, native-only uninstaller skips hardware and clears Off')
+        call('Switch','native')
+        call('Switch','add',fail=True,scenario='createError')
+        status('on automatic native')
+        assert not bus.exists() and not service.exists()
+        assert 'still enabled' in call('Switch','add',fail=True,scenario='failBoot')
+        status('on automatic native')
+        assert not service.exists()
+        (home/'failed').unlink()
+        call('Switch','off');status('off automatic native')
+        call('Switch','on');status('on automatic native')
+        call('Switch','add');verify(True)
+        print('PASS • failed device creation and first monitor boot preserve working Mac audio mode through retry')
+        status('on automatic live')
+        call('Switch','native',fail=True)
+        call('Switch','ableton');verify(True);status('on ableton live')
+        pause.write_text('pause\n')
+        call('Switch','universal',fail=True);verify(True)
+        call('Switch','off');verify(False)
+        call('Switch','universal',fail=True);status('off ableton live')
+        call('Switch','on');verify(True);assert not pause.exists()
+        call('Switch','universal');verify(False);status('on universal live')
+        assert addon.exists()
+        call('Switch','automatic',fail=True,scenario='failBoot')
+        status('on universal live');verify(False)
+        call('Switch','off');status('off universal live');verify(False)
+        call('Switch','automatic');status('off automatic live');verify(False)
+        call('Switch','on');status('on automatic live');verify(True)
+        call('Switch','universal');call('Switch','off');call('Switch','on')
+        status('on universal live');verify(False)
+        call('Switch','automatic');status('on automatic live');verify(True)
+        call('Uninstall')
+        assert not mode.exists() and not receipt.exists()
+        call('Switch','native');call('Switch','live-only')
+        status('on ableton live');verify(True)
+        call('Uninstall')
+        print('PASS • add Ableton in either mode, rollback on boot failure, handoff protection, parking, Off persistence and full removal')
+        sys.exit(0)
     if len(sys.argv)>2:
         old=home/'Old';make(Path(sys.argv[2]),old,True)
         saved=d/'Before-0.2.2.saved';saved.mkdir(parents=True)
