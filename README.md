@@ -1,6 +1,6 @@
 # Headphone Relay
 
-[**Download for Mac · 0.3.6 · Latest stable (ZIP)**](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/main/Headphone-Relay-0.3.6-with-Uninstaller-macOS.zip) · [Set up](#set-up-once) · [FAQ](FAQ.md) · [Uninstall](#uninstall) · [Version history](CHANGELOG.md)
+[**Download for Mac · 0.3.6 · Latest stable (ZIP)**](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/main/Headphone-Relay-0.3.6-with-Uninstaller-macOS.zip) · [Set up](#set-up-once) · [On/Off](#everyday-use) · [FAQ](FAQ.md) · [Uninstall](#uninstall) · [Version history](CHANGELOG.md)
 
 Play Ableton Live through your AirPods with less Bluetooth delay. Headphone Relay asks macOS for Game Mode when Live plays through your AirPods.
 
@@ -8,15 +8,36 @@ Play Ableton Live through your AirPods with less Bluetooth delay. Headphone Rela
 
 ## Everyday use
 
-In the Mac menu bar, click the **headphones** when Relay is on or the **muted speaker** when it’s off. Opening the control leaves playback alone. Use the switch on the right to turn Relay off or back on.
+The Mac menu bar shows one Relay icon at a time. Clicking it opens the switch without changing playback.
 
-<img src="docs/menu-bar-switch.png" width="288" alt="The headphones icon opens the On switch. The muted speaker icon opens the Off switch.">
+### When Relay is on
+
+Click the **headphones**. Use the green switch to turn Relay off.
+
+<img src="docs/relay-on.png" width="302" alt="The headphones icon opens Headphone Relay with one green switch in the On position.">
+
+### When Relay is off
+
+Click the **muted speaker**. Use the gray switch to turn Relay back on.
+
+<img src="docs/relay-off.png" width="302" alt="The muted speaker icon opens Headphone Relay with one gray switch in the Off position.">
 
 If the icon is hidden, right-click Headphone Relay in the Dock for the same On/Off choice.
 
 ## Switch to your iPhone without reopening Live’s audio settings
 
 Choose **Live AirPods** once in Ableton Live. When your AirPods switch to your iPhone, Live stays connected to that output. Its audio engine can keep running while the relay goes silent. Your session won’t suddenly play through the Mac speakers.
+
+<details>
+<summary>Still connected to the Mac? Release the AirPods for your iPhone</summary>
+
+In Headphone Relay, click the gear and choose **Maintenance → Release for iPhone**. Then select the AirPods on your iPhone.
+
+<img src="docs/release-for-iphone.png" width="302" alt="In 0.3.6, the Maintenance submenu contains Release for iPhone.">
+
+If you decide to stay on the Mac, choose **Resume on Mac** in the same menu.
+
+</details>
 
 **To listen on your Mac again**, click the speaker icon at the top right of the menu bar and choose your AirPods. If the icon is hidden, choose your AirPods under [**Control Center → Sound**](https://support.apple.com/en-us/108786). Live audio returns through the AirPods without a trip to **Settings → Audio** to restart the engine or select the output again.
 
@@ -26,9 +47,13 @@ Choose **Live AirPods** once in Ableton Live. When your AirPods switch to your i
 
 **0.5.0 preview only · build 50.2** — Choose AirPods in Mac Sound and turn Relay on. **Automatic** requests Game Mode across apps, even during pauses. You can try it without Ableton, BlackHole or microphone access.
 
-Open the gear menu and choose [**Operating Mode**](https://github.com/tigobrata/Headphone-Relay/tree/experimental-unified#settings) to change how Relay works.
+**1. Open Settings.** Click the gear at the top right of the Headphone Relay window and choose [**Operating Mode**](https://github.com/tigobrata/Headphone-Relay/tree/experimental-unified#settings).
 
-<img src="docs/operating-mode-50.2.png" width="398" alt="Preview settings before Ableton setup. Operating Mode shows Automatic checked, Ableton Only and Universal Only. Set Up Ableton and Hide Game Mode banners appear in the gear menu.">
+<img src="docs/preview-settings.png" width="302" alt="The gear opens Settings. Operating Mode is highlighted above Set Up Ableton and Hide Game Mode banners in the 0.5.0 preview.">
+
+**2. Choose a mode.** The checkmark shows the current choice. New installs start in **Automatic**.
+
+<img src="docs/preview-modes.png" width="196" alt="The Operating Mode submenu shows a checkmark beside Automatic. The other choices are Ableton Only and Universal Only.">
 
 For silent handoff and supported screen recordings in Live, choose [**Set Up Ableton**](https://github.com/tigobrata/Headphone-Relay/tree/experimental-unified#optional-ableton-setup). Only this integration needs BlackHole 2ch. Automatic tries a shorter Live route when safe. The optional banner filter can dismiss Game Mode alerts across apps.
 
