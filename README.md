@@ -2,9 +2,15 @@
 
 [**Download for Mac · 0.3.6 · Latest stable (ZIP)**](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/main/Headphone-Relay-0.3.6-with-Uninstaller-macOS.zip) · [Set up](#set-up-once) · [Uninstall](#uninstall) · [Version history](CHANGELOG.md)
 
-Play Ableton Live through your AirPods with less Bluetooth delay. Headphone Relay asks macOS for Game Mode when Live plays through your AirPods. If they switch to your phone, Live waits silently. It won’t jump to the Mac speakers.
+Play Ableton Live through your AirPods with less Bluetooth delay. Headphone Relay asks macOS for Game Mode when Live plays through your AirPods.
 
 **Use 0.3.6 for everyday Ableton sessions.** The ZIP includes the app and its matching uninstaller. The main download stays on the stable version until a new one is explicitly promoted.
+
+## Switch to your iPhone without reopening Live’s audio settings
+
+Choose **Live AirPods** once in Ableton Live. When your AirPods switch to your iPhone, Live stays connected to that output. Its audio engine can keep running while the relay goes silent. Your session won’t suddenly play through the Mac speakers.
+
+**To listen on your Mac again**, click the speaker icon at the top right of the menu bar and choose your AirPods. If the icon is hidden, choose your AirPods under [**Control Center → Sound**](https://support.apple.com/en-us/108786). Live audio returns through the AirPods without a trip to **Settings → Audio** to restart the engine or select the output again.
 
 ## Experimental builds
 
@@ -64,7 +70,7 @@ A matching digest confirms you have the same file. See [security notes](SECURITY
 
 **On** starts monitoring at login. Game Mode is requested when Live audio reaches the selected stereo AirPods. Connecting headphones alone won’t start it. The stream can stay warm for 30 seconds while you edit in Live. A headset call takes priority.
 
-- **Switching devices** — Select the AirPods on your iPhone if they don’t switch automatically. The relay goes silent when they leave. Select them again in Mac Sound to return.
+- **If the AirPods don’t switch automatically**, [select them on your iPhone](https://support.apple.com/en-us/104988). If they’re missing from the Mac’s Sound menu on your return, choose **Control Center → Bluetooth → your AirPods**.
 - **Screen recording** — During supported macOS system recordings the relay tries to keep a single path to the AirPods so the recording gets one copy while you keep listening. A transition can briefly interrupt or overlap audio. Start recording before playback and check a short take. See [recording limits](Kit/Guide.txt).
 
 **Off** stops monitoring and the relay’s Game Mode requests. Live stays silent on this output until you turn it on again. Closing the window keeps the menu bar and Dock controls available. They return at login. **Quit Headphone Relay** closes the controls and leaves your audio choice in place. Reopen the app from Applications to bring them back.
