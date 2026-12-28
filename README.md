@@ -10,6 +10,12 @@ Keep only one version installed at a time. This preview uses the same app name, 
 
 <img src="docs/monitoring.png" width="356" alt="Headphone Relay 0.3.7 showing the Experimental label underneath the switch">
 
+## Switch to your iPhone without reopening Live’s audio settings
+
+Choose **Live AirPods** once in Ableton Live. When your AirPods switch to your iPhone, Live stays connected to that output. Its audio engine can keep running while the relay goes silent. Your session won’t suddenly play through the Mac speakers.
+
+**To listen on your Mac again**, click the speaker icon at the top right of the menu bar and choose your AirPods. If the icon is hidden, choose your AirPods under [**Control Center → Sound**](https://support.apple.com/en-us/108786). Playback returns on the standard route. You can leave Live’s output alone while the relay checks whether it can switch to the shorter path again.
+
 ## Turn it on and play
 
 **On** starts standard monitoring with automatic Game Mode. Keep the app running. You can close its window. After sustained playback, the app looks for a quiet pause while you edit in Live. If the route is safe, it connects Live AirPods straight to your selected AirPods for the next notes. There is no separate command.
@@ -21,7 +27,7 @@ Right-click the Dock icon or open Settings to see the current route.
 
 Leave **Live AirPods** selected in Live. You can keep two sessions from the same Live installation open. The first passage plays through standard audio. After sustained playback, a few quiet seconds with either session in front give the app time to try the shorter path. Active Live inputs, other audio or a recording prevent the switch. With two sessions the checkmark waits until both reach the same AirPods. If they split, the app attempts to restore standard audio. If any check fails, the app quietly stays on standard audio. It can try again after new playback. The app detects quiet audio, so a long musical rest can also qualify. Switching can briefly interrupt the next sound.
 
-**Handoff and recording.** The short path can keep your AirPods and Game Mode active through pauses. Select your AirPods on the phone or choose **Release for iPhone** to hand off. When you select them again in Mac Sound, playback starts on the standard path. A supported system recording can continue on a verified single path. Other input, another audio app or losing the selected output can end the short path. Keep BlackHole installed for standard playback and recovery.
+**Handoff and recording.** The short path can keep your AirPods and Game Mode active through pauses. Select your AirPods on the phone or choose **Release for iPhone** to hand off. A supported system recording can continue on a verified single path. Other input, another audio app or losing the selected output can end the short path. Keep BlackHole installed for standard playback and recovery.
 
 Both routes have reached **30 ms on Bluetooth**. We have yet to measure the difference from a key strike to sound. See [measurements and limits](RELEASE.md#latency-tests). For normal monitoring only, use [stable 0.3.6](https://github.com/tigobrata/Headphone-Relay/tree/main). If a restore fails, stop playback and use **Restore** in the app.
 
@@ -55,7 +61,7 @@ Click the headphones in the menu bar and use the switch inside. Right-click the 
 
 **On** starts monitoring at login. Game Mode is requested when Live audio reaches the selected stereo AirPods. Connecting headphones alone won’t start it. The stream can stay warm for 30 seconds while you edit in Live. A headset call takes priority.
 
-- **Switching devices** — Select the AirPods on your iPhone if they don’t switch automatically. The relay goes silent when they leave. Select them again in Mac Sound to return.
+- **If your AirPods are missing from Sound**, [reconnect them from Control Center → Bluetooth](https://support.apple.com/en-us/104988).
 - **Screen recording** — During supported macOS system recordings the relay tries to keep a single path to the AirPods so the recording gets one copy while you keep listening. A transition can briefly interrupt or overlap audio. Start recording before playback and check a short take. See [recording limits](Kit/Guide.txt).
 
 **Off** stops monitoring and the relay’s Game Mode requests. Live stays silent on this output until you turn it on again. Closing the window keeps the menu bar and Dock controls available. They return at login. **Quit Headphone Relay** restores standard routing, closes the controls and leaves your normal monitoring choice in place. Reopen the app from Applications to bring them back.
