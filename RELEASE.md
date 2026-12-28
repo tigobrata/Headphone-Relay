@@ -1,6 +1,6 @@
 # Headphone Relay Universal 0.4.0 experimental
 
-This branch is for compatibility testing. The [0.3.6 checkpoint](https://github.com/tigobrata/Headphone-Relay/tree/stable-0.3.6) preserves the Ableton version.
+This branch is for compatibility testing. [Headphone Relay 0.3.6](https://github.com/tigobrata/Headphone-Relay/tree/main) is the latest stable release. The [0.3.6 checkpoint](https://github.com/tigobrata/Headphone-Relay/tree/stable-0.3.6) preserves the Ableton version.
 
 ## Uninstaller checks
 
