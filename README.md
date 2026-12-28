@@ -1,6 +1,6 @@
 # Headphone Relay
 
-[**Download for Mac · 0.3.6 · Latest stable (ZIP)**](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/main/Headphone-Relay-0.3.6-with-Uninstaller-macOS.zip) · [Set up](#set-up-once) · [Game Mode and battery life](#why-not-leave-game-mode-on) · [Uninstall](#uninstall) · [Version history](CHANGELOG.md)
+[**Download for Mac · 0.3.6 · Latest stable (ZIP)**](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/main/Headphone-Relay-0.3.6-with-Uninstaller-macOS.zip) · [Set up](#set-up-once) · [FAQ](FAQ.md) · [Uninstall](#uninstall) · [Version history](CHANGELOG.md)
 
 Play Ableton Live through your AirPods with less Bluetooth delay. Headphone Relay asks macOS for Game Mode when Live plays through your AirPods.
 
@@ -44,21 +44,9 @@ These are playback estimates. We didn’t time a physical keypress all the way t
 
 ## Why not leave Game Mode on?
 
-**During a session, keeping it on can help.** In three 10-second tests just after Game Mode switched on, we saw six gaps longer than 16 ms between audio callbacks. In three equally long tests with Game Mode already running, we saw none. We sent silence to measure timing, so we can’t say how many gaps you’d hear.
+Keeping Game Mode on through pauses can help when you’re editing. It can also slow background tasks. In one short, plugged-in test we measured a **0.34 W** difference in average Mac power. The battery impact remains uncertain.
 
-[Apple explains](https://support.apple.com/en-us/105118) that Game Mode reduces Bluetooth latency and gives games priority on the CPU and GPU. That can slow background work. Stable 0.3.6 requests Game Mode automatically during playback. To keep it on through long pauses, the [0.3.7 experiment](https://github.com/tigobrata/Headphone-Relay/tree/experimental-lower-latency#keep-game-mode-on-through-pauses) offers **Force Game Mode** with stereo AirPods selected.
-
-**What about battery life?** Our M4 Pro Mac averaged **26.50 W off** and **26.84 W on** in a two-minute test. The Mac was plugged in, with AirPods Pro 2 selected and no audio playing. The difference averaged **+0.34 W**, but the Mac drew less power with Game Mode on in two of four comparisons. We couldn’t establish a consistent power cost.
-
-If that 0.34 W difference held on battery, count only the hours when automatic mode would have switched off. For example, if it already runs for six hours of an eight-hour session, keeping it on adds **two hours**.
-
-| Extra time on | Extra energy | 70 Wh battery | 100 Wh battery |
-| ---: | ---: | ---: | ---: |
-| 2 hours | 0.68 Wh | 1.0% | 0.7% |
-| 4 hours | 1.36 Wh | 1.9% | 1.4% |
-| 8 hours | 2.72 Wh | 3.9% | 2.7% |
-
-These are illustrative shares of a full Mac battery. We didn’t measure battery drain during playback or AirPods battery life. [Test method and results](https://github.com/tigobrata/Headphone-Relay/blob/251fcd0c1f04bdb141bfb34bfe6c6a723e643d5e/RELEASE.md#switching-and-pauses).
+[See the workday estimates](FAQ.md#what-would-that-mean-over-a-workday) · [Read the FAQ](FAQ.md)
 
 ## Set up once
 
