@@ -1,4 +1,4 @@
-# Privacy · Headphone Relay 0.3.6 for Ableton Live
+# Privacy · Headphone Relay 0.3.6 stable for Ableton Live
 
 Opening the menu bar panel shows the current switch state. Only changing the switch starts or stops monitoring. See [component versions](RELEASE.md#versions-in-this-download).
 

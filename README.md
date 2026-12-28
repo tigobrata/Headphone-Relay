@@ -1,18 +1,27 @@
 # Headphone Relay
 
-[**Download Headphone Relay for Mac · 0.3.6 beta (ZIP)**](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/main/Headphone-Relay-0.3.6-with-Uninstaller-macOS.zip) · [Version history](CHANGELOG.md) · [Uninstall](#uninstall) · [Component versions](RELEASE.md#versions-in-this-download)
-
-**Using Logic Pro, FL Studio or another app?** [Try Universal 0.4.0 (experimental ZIP)](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/experimental-universal/Headphone-Relay-Universal-0.4.0-experimental-with-Uninstaller-macOS.zip) · [Setup and source](https://github.com/tigobrata/Headphone-Relay/tree/experimental-universal)
-
-The preview is for apps that let you select an audio output. Playback in Logic Pro and FL Studio is untested. Use a clean test Mac and keep 0.3.6 on your production Mac. Install only one version per Mac.
+[**Download for Mac · 0.3.6 · Latest stable (ZIP)**](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/main/Headphone-Relay-0.3.6-with-Uninstaller-macOS.zip) · [Set up](#set-up-once) · [Uninstall](#uninstall) · [Version history](CHANGELOG.md)
 
 Play Ableton Live through your AirPods with less Bluetooth delay. Headphone Relay asks macOS for Game Mode when Live plays through your AirPods. If they switch to your phone, Live waits silently. It won’t jump to the Mac speakers.
+
+**Use 0.3.6 for everyday Ableton sessions.** The ZIP includes the app and its matching uninstaller. The main download stays on the stable version until a new one is explicitly promoted.
+
+## Experimental builds
+
+| Experiment | What it tests | Where to find it |
+| --- | --- | --- |
+| **0.3.7 · Lower latency** | Skipping the relay queue in Ableton Live while keeping the 512-sample buffer. End-to-end improvement is unverified. | [Experimental ZIP](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/experimental-lower-latency/Headphone-Relay-0.3.7-experimental-with-Uninstaller-macOS.zip) · [Test instructions](https://github.com/tigobrata/Headphone-Relay/tree/experimental-lower-latency) |
+| **0.4.0 · Universal** | Using the relay in apps with an output selector. Logic Pro and FL Studio still need real playback tests. | [Experimental ZIP](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/experimental-universal/Headphone-Relay-Universal-0.4.0-experimental-with-Uninstaller-macOS.zip) · [Setup and source](https://github.com/tigobrata/Headphone-Relay/tree/experimental-universal) |
+
+Both experiments are separate from stable and from each other. A higher version number alone does not mean you should upgrade. Test one build at a time on a separate Mac. All three use BlackHole and the same Mac-wide Game Mode settings.
+
+## Everyday use
 
 **Click the menu bar icon to see Headphone Relay and its On/Off switch.** Opening the control leaves playback alone. Use the switch to change the sound. If the menu bar is full, right-click Headphone Relay in the Dock for the same choice. Click the Dock icon to open the full window.
 
 <img src="docs/monitoring.png" width="356" alt="Headphone Relay with one switch turned on, ready for playback">
 
-## How much faster was it?
+## How much faster was 0.3.6?
 
 **About 171 ms before and 72 ms with Headphone Relay** once Game Mode settled. That’s roughly **100 ms less playback delay** on our test Mac.
 
@@ -34,7 +43,7 @@ You’ll need an Apple silicon Mac with macOS 15 or later, AirPods and Ableton L
 3. In **Live → Settings → Audio**, choose **Live AirPods (0 In, 2 Out)** as output. Set **48 kHz**, **512 samples** and **Main 1/2**. For playback only, choose **No Device** as input.
 4. Select your stereo AirPods in Mac Sound. Press Play at low volume. You can now close the window.
 
-**First launch.** This free beta has an ad hoc signature and no Apple notarization. If macOS cannot verify the developer, review [Apple’s instructions](https://support.apple.com/en-us/102445). Only if you trust this copy, try opening it once, then use **System Settings → Privacy & Security → Open Anyway** if offered. Stop if macOS reports damage or malware. Leave Gatekeeper enabled.
+**First launch.** The stable download has an ad hoc signature and no Apple notarization. If macOS cannot verify the developer, review [Apple’s instructions](https://support.apple.com/en-us/102445). Only if you trust this copy, try opening it once, then use **System Settings → Privacy & Security → Open Anyway** if offered. Stop if macOS reports damage or malware. Leave Gatekeeper enabled.
 
 <details>
 <summary>Verify the ZIP</summary>

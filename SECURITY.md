@@ -1,8 +1,8 @@
-# Security and support · Headphone Relay 0.3.6 for Ableton Live
+# Security and support · Headphone Relay 0.3.6 stable for Ableton Live
 
-These notes cover the Ableton beta. The [Universal preview](https://github.com/tigobrata/Headphone-Relay/tree/experimental-universal) has separate [security notes](https://github.com/tigobrata/Headphone-Relay/blob/experimental-universal/SECURITY.md). [Check the included versions](RELEASE.md#versions-in-this-download).
+These notes cover the stable Ableton version. The [Universal preview](https://github.com/tigobrata/Headphone-Relay/tree/experimental-universal) has separate [security notes](https://github.com/tigobrata/Headphone-Relay/blob/experimental-universal/SECURITY.md). [Check the included versions](RELEASE.md#versions-in-this-download).
 
-The downloadable beta has an ad hoc signature. It has no Developer ID signature or Apple notarization. Gatekeeper can block the first launch. You can inspect the code, build from source or choose to decline. Keep Gatekeeper enabled. Never grant Terminal, Python or an unrelated app Accessibility permission for Headphone Relay.
+The download has an ad hoc signature. It has no Developer ID signature or Apple notarization. Gatekeeper can block the first launch. You can inspect the code, build from source or choose to decline. Keep Gatekeeper enabled. Never grant Terminal, Python or an unrelated app Accessibility permission for Headphone Relay.
 
 Download the app from this repository only. Compare the ZIP with the SHA-256 shown on the download page if you can. A matching checksum confirms the published bytes. It cannot verify the publisher or prove the software is safe. For an unidentified developer warning, follow [Apple’s opening guidance](https://support.apple.com/en-us/102445) only if you trust the source. Stop if macOS reports damage, tampering or malware.
 

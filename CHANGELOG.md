@@ -1,8 +1,10 @@
 # Version history
 
+**Latest stable · [Headphone Relay 0.3.6](https://github.com/tigobrata/Headphone-Relay/tree/main)** for Ableton Live. New latency work and Universal builds stay experimental until explicitly promoted. Their version numbers track separate experiments.
+
 [Download 0.3.6 for Mac](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/main/Headphone-Relay-0.3.6-with-Uninstaller-macOS.zip) · [Stable source checkpoint](https://github.com/tigobrata/Headphone-Relay/tree/stable-0.3.6) · [Latency tests](https://github.com/tigobrata/Headphone-Relay/blob/stable-0.3.6/RELEASE.md#latency-tests)
 
-**Upgrading from 0.3.4?** Click the headphones to see the switch, then use the switch to change playback. The audio engine is unchanged. The Mac download is a beta with an ad hoc signature and no Apple notarization.
+**Upgrading from 0.3.4?** Click the headphones to see the switch, then use the switch to change playback. The audio engine is unchanged. The stable Mac download is ad hoc signed and has no Apple notarization.
 
 ## 0.4.0 · Experimental Universal preview
 
@@ -10,7 +12,11 @@
 
 Select **Headphone Relay** as the output in a compatible app. The preview follows the active source automatically or lets you limit it to one app. Real playback in other DAWs still needs testing. This is a separate experiment. Keep 0.3.6 for Ableton sessions you rely on.
 
-## 0.3.6 · Current Ableton beta
+## 0.3.7 · Experimental lower latency
+
+[Lower-latency branch](https://github.com/tigobrata/Headphone-Relay/tree/experimental-lower-latency) · Tests a shorter route for Ableton Live without reducing the 512-sample buffer. BlackHole remains required for normal monitoring and recovery. No verified key-to-ear improvement yet.
+
+## 0.3.6 · Latest stable for Ableton Live
 
 - The refreshed ZIP includes **Uninstall Headphone Relay**. Its checksum changed because it includes the companion. All 42 files in the listening app are unchanged.
 

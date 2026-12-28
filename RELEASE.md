@@ -1,8 +1,10 @@
-# 0.3.6 Mac beta
+# Headphone Relay 0.3.6 · Latest stable for Mac
+
+The recommended Ableton release is on `main`. [Lower latency](https://github.com/tigobrata/Headphone-Relay/tree/experimental-lower-latency) and [Universal](https://github.com/tigobrata/Headphone-Relay/tree/experimental-universal) are experimental. Changes to either branch do not change this download. Stable describes the recommended build. It remains ad hoc signed, without Apple notarization.
 
 ## What changed
 
-Download the Mac ZIP, move the app to Applications and run Set Up. The menu bar icon opens a single row showing the app name, state and switch. Opening or dismissing it leaves audio alone. When the menu bar is crowded, right-click the app in the Dock to reach the same switch. The controls start at login with the window closed. Turning off audio leaves them available. This beta uses the same audio monitor and Game Mode components as 0.3.2.
+Download the Mac ZIP, move the app to Applications and run Set Up. The menu bar icon opens a single row showing the app name, state and switch. Opening or dismissing it leaves audio alone. When the menu bar is crowded, right-click the app in the Dock to reach the same switch. The controls start at login with the window closed. Turning off audio leaves them available. This version uses the same audio monitor and Game Mode components as 0.3.2.
 
 One setup installs the monitor, automatic Game Mode requests and recording protection. A fresh monitor stays off until Game Mode setup succeeds. The panel checks the preferences, the running services and a recent observer report. The On and Off switch persists across logins. Older installations use Set Up to finish migrating. A missing driver or declined approval leaves a retry path.
 
@@ -64,10 +66,10 @@ To repeat the Bluetooth check, use the [timing tool](Kit/Components/Optional/Liv
 
 Development and testing used AI assistance. The public ZIP was fetched without credentials, compared byte for byte with the build and extracted. The ad hoc signatures and read-only status check passed locally, including the Rosetta status check. Changing a bundled script caused the launcher to reject the modified test copy. Gatekeeper did not approve this build for trusted distribution.
 
-The beta uses the unchanged 0.3.2 audio components with a new launcher compiled with Zig CC and linked with LLD. The optional source build uses Apple’s tools and may produce different bytes.
+The stable release uses the unchanged 0.3.2 audio components with a new launcher compiled with Zig CC and linked with LLD. The optional source build uses Apple’s tools and may produce different bytes.
 
 ## Before wider distribution
 
 Build on a clean Mac using the Apple toolchain. Verify the supported system versions, real first-run permissions, login persistence, updates, power cycling, low storage, interrupted operations and removal on independent hardware. Exercise all optional features, competing games, multiple users, background playback and capture. Confirm the default audio devices and other apps remain intact.
 
-For a notarized release, verify ownership and licensing, give users a private reporting channel, sign all components with an appropriate Developer ID, notarize and staple the final package, and validate a quarantined download and rollback. The public beta is ad hoc signed. A fresh downloaded first launch, login, helper permissions and real recording transitions still need independent testing.
+For a notarized release, verify ownership and licensing, give users a private reporting channel, sign all components with an appropriate Developer ID, notarize and staple the final package, and validate a quarantined download and rollback. The public release is ad hoc signed. A fresh downloaded first launch, login, helper permissions and real recording transitions still need independent testing.
