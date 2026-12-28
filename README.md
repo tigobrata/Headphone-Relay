@@ -23,6 +23,10 @@ Select **Headphone Relay** as the stereo output in an app. With the AirPods sele
 
 The app uses an ad hoc signature and has no Apple notarization. macOS may block it. Read [Apple’s opening guidance](https://support.apple.com/en-us/102445) and the [security notes](SECURITY.md) before proceeding. Keep Gatekeeper enabled. Stop if macOS reports damage or malware.
 
+## Try switching to your iPhone and back
+
+Leave **Headphone Relay** selected in your app. Switch the AirPods to your iPhone, then choose them again from the speaker icon in the Mac menu bar or **Control Center → Sound**. Check whether audio returns without reopening the app’s audio settings. This handoff still needs verification in each app.
+
 ## One switch
 
 Click the menu bar headphones to see the On/Off switch. Opening or dismissing it leaves playback alone. Right-click the Dock icon for the same choice. With the relay off, its output is silent.
