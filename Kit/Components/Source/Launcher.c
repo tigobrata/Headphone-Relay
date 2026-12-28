@@ -123,6 +123,56 @@ static Obj group(Obj parent,const char *name){
     return sub;
 }
 static void divide(Obj menu){SET(menu,"addItem:",N(cls("NSMenuItem"),"separatorItem"));}
+/* Read installation identity from the signed app bundle, even with no
+   audio setup. Opening About never dispatches a monitor command. */
+static Obj infoValue(const char *key){
+    Obj bundle=N(cls("NSBundle"),"mainBundle");
+    Obj value=O(bundle,"objectForInfoDictionaryKey:",str(key));
+    if(!value||!FN(signed char,Obj)(value,sel("isKindOfClass:"),cls("NSString"))||
+       !FN(I)(value,sel("length")))return str("Unknown");
+    return value;
+}
+static Obj versionLabel(void){
+    Obj version=infoValue("CFBundleShortVersionString");
+    Obj text=O(version,"stringByAppendingString:",str("  ·  "));
+    return O(text,"stringByAppendingString:",infoValue("HRReleaseChannel"));
+}
+static Obj aboutOptions(void){
+    Obj opts=N(cls("NSMutableDictionary"),"dictionary");
+    FN(void,Obj,Obj)(opts,sel("setObject:forKey:"),infoValue("CFBundleDisplayName"),str("ApplicationName"));
+    FN(void,Obj,Obj)(opts,sel("setObject:forKey:"),versionLabel(),str("ApplicationVersion"));
+    FN(void,Obj,Obj)(opts,sel("setObject:forKey:"),infoValue("CFBundleVersion"),str("Version"));
+    return opts;
+}
+static void showAbout(Obj self,Obj cmd,Obj sender){
+    if(quitting)return;
+    if(popover)N(popover,"close");
+    BOOL(app,"activateIgnoringOtherApps:",1);
+    SET(app,"orderFrontStandardAboutPanelWithOptions:",aboutOptions());
+}
+static Obj aboutItem(Obj menu){
+    Obj title=O(str("About "),"stringByAppendingString:",infoValue("CFBundleDisplayName"));
+    Obj item=FN(Obj,Obj,Obj,Obj)(menu,sel("addItemWithTitle:action:keyEquivalent:"),title,sel("showAbout:"),str(""));
+    SET(item,"setTarget:",target);
+    return item;
+}
+static Obj versionButton(Obj host){
+    Obj stamp=view("NSButton",(Box){14,4,328,21});
+    BOOL(stamp,"setBordered:",0);
+    Obj title=versionLabel();
+    Obj attributes=N(cls("NSMutableDictionary"),"dictionary");
+    Obj font=FN(Obj,double,double)(cls("NSFont"),sel("systemFontOfSize:weight:"),11.,.1);
+    FN(void,Obj,Obj)(attributes,sel("setObject:forKey:"),font,str("NSFont"));
+    FN(void,Obj,Obj)(attributes,sel("setObject:forKey:"),color(.62,.72,.69,1),str("NSColor"));
+    Obj styled=FN(Obj,Obj,Obj)(obj("NSAttributedString"),sel("initWithString:attributes:"),title,attributes);
+    SET(stamp,"setAttributedTitle:",styled);N(styled,"release");
+    SET(stamp,"setTarget:",target);SET(stamp,"setAction:",sel("showAbout:"));
+    SET(stamp,"setToolTip:",str("Show version and build number"));
+    SET(stamp,"setAccessibilityLabel:",O(str("About "),"stringByAppendingString:",infoValue("CFBundleDisplayName")));
+    SET(stamp,"setAccessibilityHelp:",title);
+    SET(host,"addSubview:",stamp);N(stamp,"release");
+    return stamp;
+}
 static void settings(void){
     Obj menu=N(O(obj("NSMenu"),"initWithTitle:",str("Settings")),"autorelease");
     if(state==READY){
@@ -131,6 +181,7 @@ static void settings(void){
     }
     if(latency_running()){
         menuItem(menu,"Release for iPhone",HANDOFF);
+        divide(menu);aboutItem(menu);
         FN(signed char,Obj,Point,Obj)(menu,sel("popUpMenuPositioningItem:atLocation:inView:"),NULL,(Point){0,-5},gear);
         return;
     }
@@ -160,6 +211,7 @@ static void settings(void){
         }
         divide(menu);
     }
+    aboutItem(menu);
     menuItem(menu,"Setup guide",HELP);
     if(state==FRESH||state==INCOMPLETE||state==ERROR_STATE)menuItem(menu,"Get BlackHole 2ch ↗",DRIVER);
     FN(signed char,Obj,Point,Obj)(menu,sel("popUpMenuPositioningItem:atLocation:inView:"),NULL,(Point){0,-5},gear);
@@ -488,6 +540,7 @@ static void installBar(void){
     barMenu=N(obj("NSMenu"),"init");
     Obj item=menuItem(barMenu,"Open Headphone Relay…",0);
     SET(item,"setTarget:",target);SET(item,"setAction:",sel("openPanel:"));
+    aboutItem(barMenu);
     divide(barMenu);
     item=menuItem(barMenu,"Quit Headphone Relay",0);
     SET(item,"setTarget:",target);SET(item,"setAction:",sel("quitPanel:"));
@@ -495,13 +548,14 @@ static void installBar(void){
 }
 static void mainMenu(void){
     Obj menu=N(obj("NSMenu"),"init"),sub=group(menu,"Headphone Relay");
+    aboutItem(sub);divide(sub);
     Obj item=menuItem(sub,"Settings…",SETTINGS);
     SET(item,"setKeyEquivalent:",str(","));
     divide(sub);
     for(int i=0;i<2;i++){
         item=menuItem(sub,i?"Quit Headphone Relay":"Close Window",0);
         SET(item,"setKeyEquivalent:",str(i?"q":"w"));
-        SET(item,"setTarget:",i?target:window);SET(item,"setAction:",sel(i?"quitPanel:":"performClose:"));
+        SET(item,"setTarget:",i?target:NULL);SET(item,"setAction:",sel(i?"quitPanel:":"performClose:"));
     }
     SET(app,"setMainMenu:",menu);
 }
@@ -517,7 +571,8 @@ static int panel(void){
     if(!newClass||!reg||!method)return 3;
     Obj handler=newClass(cls("NSObject"),"HRPanelAction",0);
     if(!handler||!method(handler,sel("choose:"),(void*)choose,"v@:@"))return 3;
-    if(!method(handler,sel("hitBar:"),(void*)hitBar,"v@:@")||
+    if(!method(handler,sel("showAbout:"),(void*)showAbout,"v@:@")||
+       !method(handler,sel("hitBar:"),(void*)hitBar,"v@:@")||
        !method(handler,sel("applicationDockMenu:"),(void*)dockMenu,"@@:@")||
        !method(handler,sel("dockSwitch:"),(void*)dockSwitch,"v@:@")||
        !method(handler,sel("openPanel:"),(void*)openPanel,"v@:@")||
@@ -531,7 +586,7 @@ static int panel(void){
     Box f={0,0,356,324};
     window=FN(Obj,Box,I,I,signed char)(obj("NSWindow"),sel("initWithContentRect:styleMask:backing:defer:"),f,32775L,2L,0);
     BOOL(window,"setReleasedWhenClosed:",0);BOOL(window,"setMovableByWindowBackground:",1);
-    SET(window,"setTitle:",str("Headphone Relay"));BOOL(window,"setTitlebarAppearsTransparent:",1);
+    SET(window,"setTitle:",infoValue("CFBundleDisplayName"));BOOL(window,"setTitlebarAppearsTransparent:",1);
     SET(window,"setBackgroundColor:",color(.055,.078,.073,1));
     Obj appearance=O(cls("NSAppearance"),"appearanceNamed:",str("NSAppearanceNameDarkAqua"));
     if(appearance)SET(window,"setAppearance:",appearance);
@@ -554,6 +609,7 @@ static int panel(void){
     Obj accessory=N(obj("NSTitlebarAccessoryViewController"),"init");
     NUM(accessory,"setLayoutAttribute:",2);SET(accessory,"setView:",holder);
     SET(window,"addTitlebarAccessoryViewController:",accessory);
+    versionButton(host);
     mainMenu();N(app,"finishLaunching");N(window,"center");
     if(background&&!present(RELAY "installed-by-live-airpods"))return 0;
     installBar();paint();refresh();

@@ -6,6 +6,10 @@
 
 Use a separate test Mac with only one build installed. This preview uses the same app name, login items, output and Game Mode settings as 0.3.6. It can replace an existing copy. Keep the matching uninstaller from each ZIP.
 
+**0.3.7 · Experimental · build 37.1.** Click the version below the switch or choose **About** in the app menu or Settings to see the exact build.
+
+<img src="docs/monitoring.png" width="356" alt="Headphone Relay 0.3.7 showing the Experimental label underneath the switch">
+
 ## Compare the two paths
 
 1. [Set up once](#set-up-once). Listen through normal monitoring in Live first.
@@ -22,7 +26,7 @@ The first switch can take a moment. Changing the route during playback can inter
 - **Pauses and iPhone** — The test can keep the AirPods and Game Mode active through pauses. Use **Settings → Release for iPhone** or select the AirPods on the phone. Losing the AirPods, mic activity or another audio app can end the test. Select the AirPods again in Mac Sound to return to normal monitoring. The test stays off.
 - **Screen recording** — Start the test before recording. A supported system capture should keep the existing single path. Stop recording before ending the test. Transitions and unsupported recorders may cause gaps or doubling. Check a short take. Real recording and iPhone handoff in this version still need confirmation.
 
-The stable version’s [timing estimates](https://github.com/tigobrata/Headphone-Relay/blob/main/RELEASE.md#latency-tests) describe normal monitoring. [What we tested here](RELEASE.md)
+The stable version’s [timing estimates](https://github.com/tigobrata/Headphone-Relay/blob/main/RELEASE.md#latency-tests) describe normal monitoring. [What we tested here](RELEASE.md#handoff-and-queue-tests)
 
 ## Set up once
 
@@ -41,7 +45,7 @@ You’ll need an Apple silicon Mac with macOS 15 or later, AirPods and Ableton L
 SHA-256 of the 0.3.7 experimental download
 
 ```text
-f067992e4b9ff904b4825283d4014ab3244b035c45e3a5c40cc4277bb04109de
+2c1283e2c5d04eee932e02cabc2a365255213389541115b36767110ad99a94f4
 ```
 
 A matching digest confirms you have the same file. See [security notes](SECURITY.md) for what it can verify.

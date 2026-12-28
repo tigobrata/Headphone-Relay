@@ -8,6 +8,8 @@
 
 ## 0.3.7 · Experimental lower latency
 
+- **Build 37.1** shows the release channel and version below the switch. Click it to open the native About window. The audio components are unchanged. Keep the uninstaller from the same ZIP.
+
 - Added **Test Lower Latency** to Headphone Relay’s Dock menu and Settings. The experiment is temporary. Normal monitoring stays the default.
 - Temporarily replace BlackHole with the selected stereo AirPods on the existing output, request Game Mode, then restore the original path. Preserve the 512-sample buffer.
 - Keep a single route through supported screen capture once the test has settled. Exit on handoff, conflicting audio or mic use. A matching recovery receipt allows restoration after interruption.
@@ -15,13 +17,17 @@
 
 ## 0.4.0 · Experimental Universal preview
 
+- **Build 40.1** shows the release channel and version below the switch. Click it to open the native About window. The audio components are unchanged. Keep the uninstaller from the same ZIP.
+
 [Download the preview](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/experimental-universal/Headphone-Relay-Universal-0.4.0-experimental-with-Uninstaller-macOS.zip) · [Setup and test coverage](https://github.com/tigobrata/Headphone-Relay/tree/experimental-universal)
 
 Select **Headphone Relay** as the output in a compatible app. The preview follows the active source automatically or lets you limit it to one app. Real playback in other DAWs still needs testing. This is a separate experiment. Keep 0.3.6 for Ableton sessions you rely on.
 
 ## 0.3.6 · Latest stable for Ableton Live
 
-- The refreshed ZIP includes **Uninstall Headphone Relay**. Its checksum changed because it includes the companion. All 42 files in the listening app are unchanged.
+- **Build 36.1** shows the release channel and version below the switch. Click it to open the native About window. The audio components are unchanged. Keep the uninstaller from the same ZIP.
+
+- The earlier packaging update added **Uninstall Headphone Relay**. That packaging update left the 42 files in the listening app unchanged.
 
 - Clicking the menu bar icon opens a small row with the app name, current state and On/Off switch. Opening and dismissing it leaves playback alone. The Dock controls remain available.
 - Added the Mac ZIP to the repository file list and documented the timing tests. The estimate on one Mac was about 171 ms directly and 72 ms with the relay after Game Mode settled. The 30 ms reading covered the Bluetooth portion alone.

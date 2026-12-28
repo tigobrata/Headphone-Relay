@@ -22,6 +22,12 @@ These are macOS Bluetooth reports. Both normal monitoring and the new route reac
 
 The regular software queue targets 1,024 frames at 48 kHz, about 21.3 ms. Skipping this stage does not guarantee an equal reduction in key-to-ear or playback delay. [Stable measurements and assumptions](https://github.com/tigobrata/Headphone-Relay/blob/main/RELEASE.md#latency-tests)
 
+## Handoff and queue tests
+
+- On the test Mac we started a second, silent output client on the same AirPods. Within 0.21 seconds of that start the test had ended and the normal BlackHole route was back. Game Mode switched off. Output selection, rate and buffers stayed unchanged. This measured how long the app took to yield to another Mac client. The time it takes an iPhone to take over and return remains unmeasured.
+- The [queue test](Kit/Components/Source/test_offset.c) placed an impulse in each of 512 positions on each stereo channel. With 849 or 1,024 frames available just before a read, the impulse appeared 337 or 512 samples later than a same-block pass through. At 48 kHz those offsets are **7.02 and 10.67 ms**. The first 512 frames of the reported depth include the block being read. The 512-frame control had zero offset. All 3,072 impulses arrived on the correct channel on native and Rosetta builds.
+- These offsets isolate the software queue. Time between callbacks, Bluetooth, plug-ins and acoustic output are outside this test. Subtracting the whole 21.3 ms queue target from a playback estimate would overstate what we verified.
+
 ## Evidence and limits
 
 - Native and Rosetta tests used a simulated audio graph. They covered device loss, changes during connection, headset mic use, competing apps, receipt checks, recovery and repeated supported capture transitions without a second output.
@@ -37,11 +43,13 @@ The uninstaller checks the installed edition against the files from the same dow
 
 ## Versions in this download
 
+**0.3.7 · Experimental · build 37.1.** Click the version below the switch or choose About from the application menu or Settings. The visible version, channel and build come from the installed app’s metadata. The About update leaves the audio binaries unchanged and includes a rebuilt uninstaller for this exact copy.
+
 Use **0.3.7 experimental** for support requests. The app and its helpers have separate version numbers. The table lists the four bundles inside the listening app. The ZIP also includes **Uninstall Headphone Relay 0.3.7** as a separate application. The route guard is a signed executable inside the app.
 
 | Component | Source file | Version | Build |
 | --- | --- | --- | --- |
-| App and menu bar | `panel.plist` | 0.3.7 | 37 |
+| App and menu bar | `panel.plist` | 0.3.7 | 37.1 |
 | Audio monitor | `monitor.plist` | 0.3.2 | 32 |
 | Optional banner filter | `banner.plist` | 0.3.0 | 30 |
 | Game Mode session | `session.plist` | 0.3.0 | 30 |

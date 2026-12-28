@@ -1,5 +1,7 @@
 Headphone Relay    /    Quick start
 
+Your version and release channel appear below the switch. Click that line or choose About from the app menu or Settings to see the build number.
+
 INSTALL
 
 Open the Headphone Relay ZIP and drag Headphone Relay into Applications. Launch it there. No build tools or Terminal commands are required.

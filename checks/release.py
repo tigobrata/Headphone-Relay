@@ -40,6 +40,10 @@ for key in ("panel", "monitor", "banner", "session"):
     data = plistlib.loads((root / name).read_bytes())
     actual = by_id.pop(data["CFBundleIdentifier"])
     check(version(actual) == version(data), f"{name} differs from download")
+    if key == "panel":
+        check(actual.get("HRReleaseChannel") == panel.get("HRReleaseChannel"),
+              "The installed release label must match the source")
+        check(actual["CFBundleDisplayName"] == panel["CFBundleDisplayName"], "Wrong product name")
     check(f"Release {release} " in read(name), f"Check release label in {name}")
     check(f"\x60{name}\x60 | {version(data)[0]} | {version(data)[1]} |" in read("RELEASE.md"),
           f"Check the component table for {key}")
@@ -68,3 +72,12 @@ if channel == "experimental-lower-latency":
     check("Test Lower Latency" in readme and "End Latency Test" in readme,
           "Document both entry and exit")
 print(f"Verified release channel {channel}")
+label = "Stable" if channel == "main" else "Experimental"
+check(panel.get("HRReleaseChannel") == label, "Incorrect channel on the main window")
+check(f"build {panel['CFBundleVersion']}" in readme, "Build number missing from the README")
+launcher = read("Kit/Components/Source/Launcher.c")
+for marker in ('infoValue("CFBundleShortVersionString")', 'infoValue("CFBundleVersion")',
+               'infoValue("HRReleaseChannel")', "versionButton(host)", "aboutItem(sub)",
+               "aboutItem(menu)", "orderFrontStandardAboutPanelWithOptions:"):
+    check(marker in launcher, f"Keep the installation identity visible via {marker}")
+print(f"Verified About, {label} {release} build {panel['CFBundleVersion']}")
