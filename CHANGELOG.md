@@ -8,6 +8,8 @@
 
 ## 0.3.7 · Experimental lower latency
 
+- **Build 37.3** automatically checks a pair of Live instances from the same installation using Live AirPods. Both must follow the selected AirPods before the status changes to Lower latency. A switch of owner, split route or extra client triggers fallback. No change to Live preferences, the audio monitor or the 512-sample buffer.
+
 - **Build 37.2** replaces the manual latency test with a background check during quiet editing after playback. The Dock and Settings show a checkmark only after the faster path is ready. Temporary conflicts keep standard audio running without a dialog. Off, Quit and handoff restore the original output. The monitor, buffer settings and Game Mode components are unchanged.
 
 - **Build 37.1** shows the release channel and version below the switch. Click it to open the native About window. The audio components are unchanged. Keep the uninstaller from the same ZIP.

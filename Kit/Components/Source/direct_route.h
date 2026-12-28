@@ -4,9 +4,9 @@
    composition and restore helpers of single.c, never the automatic
    (RELAY_MONITOR) receipt. Writes only the bus composition and the receipt.
    No defaults, buffers, mics, other devices or sound. Control thread only.
-   Caller: load_audio() and libraries() first, then direct_prepare(),
-   direct_attach(), direct_poll() on a timer, and direct_close() after every
-   direct_prepare(), including after any failure. A zeroed DirectRoute is
+   Caller: load_audio() and libraries() first, then direct_prepare() (or
+   direct_prepare_for/direct_prepare_pair), direct_attach(), direct_poll()
+   on a timer, and direct_close() after every prepare, including after any failure. A zeroed DirectRoute is
    also safe to close. NULL means allowed. Reasons are short, fixed text. */
 #pragma once
 #if defined(RELAY_MONITOR) || defined(BH_UID)
@@ -28,7 +28,9 @@
 typedef struct {
     int dir;                /* Live AirPods folder. Valid only while opened. */
     bool opened,locked,prepared,marked,written,attached,swapSeen,settled,failed,capturing;
+    bool pair;                 /* set only by direct_prepare_pair */
     U bus,bh,ap,liveProc,livePid,reader,readerPid;
+    U partnerProc,partnerPid;  /* pair only: the non-foreground Live client, or 0 */
     U warmMonitor;             /* verified silent output owner, only before attach */
     Q attachedAt,invalidSince;
     const char *why;
@@ -90,11 +92,70 @@ static bool direct_default(U dev){
 }
 static pid_t direct_reader_pid(const DirectRoute *r){return r->readerPid>1?(pid_t)r->readerPid:-1;}
 
+/* Pair-mode Live inventory for one scan. Unpinned: slots in enumeration
+   order, resolved by pid afterwards. Pinned: slot 0 is always the
+   foreground identity (liveProc/livePid), slot 1 the partner. */
+typedef struct {U proc[2],pid[2],n;bool on[2],seen[2],listed;} DirectPair;
+
+/* One output-only Live client in pair mode (input was refused already).
+   Invariants: at most two clients, distinct object IDs and pids; pinned
+   clients must be exactly the recorded object with exactly its pid (a pid
+   of 0 is only a status gap and can never be `on`); every device must be
+   `expect` or `transit`. `on` means exactly one device, `expect`. */
+static DirectCheck direct_pair_client(DirectRoute *r,DirectPair *g,U p,U pid,U expect,U transit,bool pinned){
+    int s;
+    if(pinned){
+        s=p==r->liveProc?0:r->partnerProc&&p==r->partnerProc?1:-1;
+        /* new, replacement, joined or repeated object */
+        if(s<0||g->seen[s])return direct_bad(DIRECT_LIVE_GONE);
+        if(pid&&pid!=(s?r->partnerPid:r->livePid))return direct_bad(DIRECT_LIVE_GONE);
+    }else{
+        if(g->n>=2)return direct_bad(DIRECT_LIVE_ONE);
+        for(U i=0;i<g->n;i++)
+            if(g->proc[i]==p||(pid&&g->pid[i]==pid))return direct_bad(DIRECT_STATUS);
+        s=(int)g->n;g->proc[s]=p;g->pid[s]=pid;
+    }
+    g->seen[s]=true;g->n++;
+    U devs[16],k=ids(p,'pdv#',OUTPUT,devs,16);
+    for(U j=0;j<k;j++)if(devs[j]!=expect&&!(transit&&devs[j]==transit))return direct_bad(DIRECT_LIVE_OUTPUT);
+    /* Duplicate or empty device lists are never `on`. */
+    g->on[s]=k==1&&devs[0]==expect&&pid;
+    return (DirectCheck){DIRECT_OK,NULL};
+}
+
+/* Pair verdict after the full inventory. Unpinned resolves the foreground
+   by pid, never by order, and records both identities. OK only when every
+   member is on the same single `expect`: a split group is a gap, never ready. */
+static DirectCheck direct_pair_end(DirectRoute *r,DirectPair *g,bool pinned){
+    bool fg,peer;
+    if(pinned){
+        if(r->partnerProc&&!g->listed)return direct_bad(DIRECT_LIVE_GONE);   /* partner left */
+        fg=g->on[0];peer=!r->partnerProc||g->on[1];
+    }else{
+        int f=-1;
+        for(U i=0;i<g->n;i++){
+            if(!g->pid[i])return (DirectCheck){DIRECT_GAP,DIRECT_STATUS};   /* unidentifiable */
+            if(g->pid[i]==r->livePid)f=(int)i;
+        }
+        /* The foreground Live must itself be a client of the bus. */
+        if(f<0)return (DirectCheck){g->n?DIRECT_BAD:DIRECT_GAP,DIRECT_PLAY};
+        U o=(U)(1-f);
+        r->liveProc=g->proc[f];
+        r->partnerProc=g->n>1?g->proc[o]:0;r->partnerPid=g->n>1?g->pid[o]:0;
+        fg=g->on[f];peer=g->n<2||g->on[o];
+    }
+    if(!fg||!peer)return (DirectCheck){DIRECT_GAP,g->n?DIRECT_STATUS:DIRECT_PLAY};
+    return (DirectCheck){DIRECT_OK,DIRECT_STATUS};
+}
+
 /* Whole-system I/O inventory. Allowed: exactly one Live process, output
    only, on `expect` (or `transit` while settling), and the idle monitor
    reader, input only on BlackHole. A settled route can remain in place
    during system audio capture. Refuse all other inputs and outputs.
-   Unpinned (prepare) records identities; pinned requires the same ones. */
+   Unpinned (prepare) records identities; pinned requires the same ones.
+   Pair mode (r->pair) replaces only the Live rule: one or two Live
+   clients, see direct_pair_client/direct_pair_end. All other rules are shared.
+   The gate refuses every non-OK result, so no gap survives until attach. */
 static DirectCheck direct_scan(DirectRoute *r,U bh,U expect,U transit,bool pinned){
     U ps[512],n=ids(SYSTEM,'prs#',GLOBAL,ps,512);
     if(!n)return (DirectCheck){DIRECT_GAP,DIRECT_STATUS};
@@ -102,9 +163,11 @@ static DirectCheck direct_scan(DirectRoute *r,U bh,U expect,U transit,bool pinne
     bool listed=false,gap=false,playing=false,capturing=false,warmWriter=false;
     bool needsWriter=r->warmMonitor&&!r->written;
     U warmDevice=needsWriter?destination():r->ap;
+    DirectPair g={0};
     for(U i=0;i<n;i++){
         U p=ps[i];
         if(pinned&&p==r->liveProc)listed=true;
+        if(r->pair&&pinned&&r->partnerProc&&p==r->partnerProc)g.listed=true;
         bool in=integer(p,'piri')!=0,out=integer(p,'piro')!=0;
         if(!in&&!out)continue;
         char id[256];
@@ -112,6 +175,11 @@ static DirectCheck direct_scan(DirectRoute *r,U bh,U expect,U transit,bool pinne
         U pid=integer(p,'ppid'),devs[16],k;
         if(!strcmp(id,"com.ableton.live")){
             if(in)return direct_bad(DIRECT_LIVE_INPUT);
+            if(r->pair){
+                DirectCheck c=direct_pair_client(r,&g,p,pid,expect,transit,pinned);
+                if(c.state==DIRECT_BAD)return c;
+                continue;
+            }
             if(live)return direct_bad(pinned?DIRECT_LIVE_GONE:DIRECT_LIVE_ONE);
             if(pinned&&(p!=r->liveProc||(pid&&pid!=r->livePid)))return direct_bad(DIRECT_LIVE_GONE);
             live=p;livePid=pid;
@@ -153,6 +221,13 @@ static DirectCheck direct_scan(DirectRoute *r,U bh,U expect,U transit,bool pinne
     if(needsWriter&&(!warmWriter||!reader))return direct_bad(DIRECT_MONITOR);
     r->capturing=capturing;
     if(pinned&&!listed)return direct_bad(DIRECT_LIVE_GONE);
+    if(r->pair){
+        DirectCheck c=direct_pair_end(r,&g,pinned);
+        if(c.state==DIRECT_BAD)return c;
+        if(!pinned){r->reader=reader;r->readerPid=readerPid;}
+        if(c.state!=DIRECT_OK)return c;
+        return (DirectCheck){gap?DIRECT_GAP:DIRECT_OK,DIRECT_STATUS};
+    }
     if(!pinned){r->liveProc=live;r->livePid=livePid;r->reader=reader;r->readerPid=readerPid;}
     if(!playing)return (DirectCheck){DIRECT_GAP,live?DIRECT_STATUS:DIRECT_PLAY};
     return (DirectCheck){gap?DIRECT_GAP:DIRECT_OK,DIRECT_STATUS};
@@ -212,8 +287,8 @@ static const char *direct_gate(DirectRoute *r,bool pinned){
     return NULL;
 }
 
-static const char *direct_prepare_for(DirectRoute *r,U warmMonitor){
-    *r=(DirectRoute){.dir=-1,.warmMonitor=warmMonitor};
+/* Shared prepare body. `r` is already initialized by the caller. */
+static const char *direct_begin(DirectRoute *r){
     if(!AudioObjectGetPropertyData||!CFRelease||!makeData||!hash256)return direct_fail(r,DIRECT_UNAVAILABLE);
     if(getuid()==0||getuid()!=geteuid())return direct_fail(r,DIRECT_ACCOUNT);
     int dir=direct_folder();
@@ -227,7 +302,28 @@ static const char *direct_prepare_for(DirectRoute *r,U warmMonitor){
     return NULL;
 }
 
+/* Strictly one Live client. */
+static const char *direct_prepare_for(DirectRoute *r,U warmMonitor){
+    *r=(DirectRoute){.dir=-1,.warmMonitor=warmMonitor};
+    return direct_begin(r);
+}
+
 static const char *direct_prepare(DirectRoute *r){return direct_prepare_for(r,0);}
+
+/* One or two Live clients, only with a verified warm monitor pid and the
+   foreground Live pid (both >1, distinct). Every client must be output-only
+   on exactly the current BlackHole, and the foreground pid must be one of
+   them. livePid/liveProc become the foreground client, partnerPid/
+   partnerProc its peer (0 if alone). From then on both identities are
+   pinned by object ID and pid; a join, departure, replacement or split
+   device aborts or debounces exactly as the single path does.
+   Then direct_attach/direct_poll/direct_close as usual. */
+static const char *direct_prepare_pair(DirectRoute *r,U warmMonitor,U foregroundPid){
+    *r=(DirectRoute){.dir=-1,.warmMonitor=warmMonitor,.livePid=foregroundPid,.pair=true};
+    if(warmMonitor<=1)return direct_fail(r,DIRECT_MONITOR);
+    if(foregroundPid<=1||foregroundPid==warmMonitor)return direct_fail(r,DIRECT_PLAY);
+    return direct_begin(r);
+}
 
 static const char *direct_attach(DirectRoute *r){
     if(!r->prepared||!r->locked||r->marked||r->attached||r->failed)

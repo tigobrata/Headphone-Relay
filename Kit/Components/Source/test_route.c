@@ -5,9 +5,11 @@
 #undef NDEBUG
 #include <assert.h>
 
-enum { BUS=2, BH, PODS, MIC, SPEAKER, LIVE_APP, READER, OTHER, LIVE2, STREAM, WARM };
+enum { BUS=2, BH, PODS, MIC, SPEAKER, LIVE_APP, READER, OTHER, LIVE2, STREAM, WARM, THIRD };
 static int member,pending,lag;          /* member: 0 BlackHole, 1 AirPods, 2 foreign */
 static bool warmWriter,badWriter;
+static bool reverseLive,partnerMic,partnerGap,partnerMulti,thirdLive;
+static U partnerTarget,partnerPid;
 static bool failWrite,noList,stalled,busGap,busMissing,liveOn,liveIn,liveListed,liveTwo,liveOnBus,
             readerIn,readerOut,otherIn,otherOut,replayd,micBusy,podsBusy,hfp;
 static U recordInput;
@@ -38,10 +40,12 @@ static Status graph(U d,const Address *a,U q,const void *ignored,U *size,void *o
     case 'sOut':UINT(SPEAKER);
     case 'prs#':{
         if(noList)return -1;
-        U procs[5],n=0;
+        U procs[6],n=0;
+        if(liveTwo&&reverseLive)procs[n++]=LIVE2;
         if(liveListed)procs[n++]=LIVE_APP;
         procs[n++]=READER;procs[n++]=OTHER;
-        if(liveTwo)procs[n++]=LIVE2;
+        if(liveTwo&&!reverseLive)procs[n++]=LIVE2;
+        if(thirdLive)procs[n++]=THIRD;
         if(warmWriter)procs[n++]=WARM;
         BYTES(procs,n*sizeof(U));
     }
@@ -50,11 +54,11 @@ static Status graph(U d,const Address *a,U q,const void *ignored,U *size,void *o
         if(busMissing)BYTES(devs+1,4*sizeof(U));
         BYTES(devs,sizeof devs);
     }
-    case 'piri':UINT(d==LIVE_APP?liveIn:d==READER?readerIn:d==OTHER?(otherIn||replayd):0);
-    case 'piro':UINT(d==LIVE_APP?liveOn:d==READER?readerOut:d==OTHER?otherOut:(d==LIVE2||d==WARM));
-    case 'ppid':UINT(d==READER?readerPid:100000+d);
+    case 'piri':UINT(d==LIVE_APP?liveIn:d==LIVE2?partnerMic:d==READER?readerIn:d==OTHER?(otherIn||replayd):0);
+    case 'piro':UINT(d==LIVE_APP?liveOn:d==READER?readerOut:d==OTHER?otherOut:(d==LIVE2||d==WARM||d==THIRD));
+    case 'ppid':UINT(d==READER?readerPid:d==LIVE2?partnerPid:100000+d);
     case 'pbid':
-        if(d==LIVE_APP||d==LIVE2)OBJECT(text("com.ableton.live"));
+        if(d==LIVE_APP||d==LIVE2||d==THIRD)OBJECT(text("com.ableton.live"));
         if(d==READER||d==WARM)OBJECT(text("local.live-airpods-stereo"));
         if(d==OTHER)OBJECT(text(replayd?"com.apple.replayd":"com.example.player"));
         return -1;
@@ -64,7 +68,12 @@ static Status graph(U d,const Address *a,U q,const void *ignored,U *size,void *o
             UINT(liveTarget?liveTarget:member_dev(member));
         }
         if(d==LIVE_APP&&a->scope==INPUT&&liveIn)UINT(MIC);
-        if(d==LIVE2&&a->scope==OUTPUT)UINT(BH);
+        if(d==THIRD&&a->scope==OUTPUT)UINT(member_dev(member));
+        if(d==LIVE2&&a->scope==INPUT&&partnerMic)UINT(MIC);
+        if(d==LIVE2&&a->scope==OUTPUT&&!partnerGap){
+            if(partnerMulti){U two[]={member_dev(member),member_dev(member)};BYTES(two,sizeof two);}
+            UINT(partnerTarget?partnerTarget:member_dev(member));
+        }
         if(d==WARM&&a->scope==OUTPUT)UINT(badWriter?SPEAKER:PODS);
         if(d==READER&&a->scope==INPUT&&readerIn)UINT(BH);
         if(d==READER&&a->scope==OUTPUT&&readerOut)UINT(PODS);
@@ -133,7 +142,8 @@ static bool locked_elsewhere(void){
     close(other);return busy;
 }
 static void baseline(void){
-    warmWriter=badWriter=false;
+    warmWriter=badWriter=reverseLive=partnerMic=partnerGap=partnerMulti=thirdLive=false;
+    partnerTarget=0;partnerPid=100000+LIVE2;
     member=0;pending=-1;lag=0;recordInput=0;
     failWrite=noList=stalled=busGap=busMissing=liveIn=liveTwo=liveOnBus=false;
     readerOut=otherIn=otherOut=replayd=micBusy=podsBusy=hfp=false;
@@ -182,6 +192,84 @@ static const char *hard(int k){
     }
 }
 
+static void warm_pair(void){
+    baseline();
+    liveTwo=warmWriter=podsBusy=true;
+}
+static void pair_tests(void){
+    DirectRoute r;
+    /* The single-client entry still rejects the same graph. The foreground
+       owner must be identified, and both clients must be accounted for. */
+    warm_pair();
+    assert(direct_prepare_for(&r,100000+WARM)==DIRECT_LIVE_ONE);restored(&r,0);
+    for(int i=0;i<11;i++){
+        warm_pair();
+        U monitor=100000+WARM,focus=100000+LIVE_APP;
+        switch(i){
+        case 0:monitor=0;break;
+        case 1:focus=0;break;
+        case 2:focus=100000+OTHER;break;
+        case 3:partnerPid=focus;break;
+        case 4:partnerPid=0;break;
+        case 5:thirdLive=true;break;
+        case 6:partnerMic=true;break;
+        case 7:partnerTarget=SPEAKER;break;
+        case 8:partnerGap=true;break;
+        case 9:partnerMulti=true;break;
+        case 10:otherOut=true;break;
+        }
+        assert(direct_prepare_pair(&r,monitor,focus));restored(&r,0);
+    }
+    for(int i=0;i<4;i++){
+        warm_pair();assert(!direct_prepare_pair(&r,100000+WARM,100000+LIVE2));
+        if(i==0)partnerPid++;
+        if(i==1)liveListed=false;
+        if(i==2)thirdLive=true;
+        if(i==3)partnerMic=true;
+        assert(direct_attach(&r));restored(&r,0);
+    }
+    /* A client really pointing at BlackHole independently will not migrate.
+       No verified status during the split and always restore on timeout. */
+    warm_pair();assert(!direct_prepare_pair(&r,100000+WARM,100000+LIVE_APP));
+    assert(!direct_attach(&r));
+    warmWriter=readerIn=podsBusy=false;
+    partnerTarget=BH;now+=20000000ULL;
+    assert(!direct_poll(&r)&&!direct_ready(&r));
+    now+=DIRECT_SETTLE_NS;
+    assert(direct_poll(&r)==DIRECT_UNSETTLED&&!direct_ready(&r));restored(&r,2);
+    for(int owner=0;owner<2;owner++)for(int order=0;order<2;order++)for(int fault=0;fault<10;fault++){
+        warm_pair();reverseLive=order;
+        U front=100000+(owner?LIVE2:LIVE_APP);
+        assert(!direct_prepare_pair(&r,100000+WARM,front));
+        assert(r.livePid==front&&r.partnerPid==100000+(owner?LIVE_APP:LIVE2));
+        reverseLive=!order;assert(!direct_attach(&r));
+        /* One owner may lag behind the other, but cannot take another device. */
+        warmWriter=readerIn=podsBusy=false;
+        partnerTarget=BH;
+        assert(!direct_poll(&r)&&!direct_ready(&r));
+        partnerTarget=0;reverseLive=order;
+        assert(!direct_poll(&r)&&direct_ready(&r));
+        replayd=true;recordInput=STREAM;
+        assert(!direct_poll(&r)&&direct_ready(&r)&&r.capturing&&writes==1);
+        replayd=false;
+        assert(!direct_poll(&r)&&direct_ready(&r)&&!r.capturing);
+        switch(fault){
+        case 0:partnerPid++;break;
+        case 1:liveTwo=false;break;
+        case 2:liveListed=false;break;
+        case 3:partnerTarget=BH;break;
+        case 4:partnerTarget=SPEAKER;break;
+        case 5:partnerMic=true;break;
+        case 6:thirdLive=true;break;
+        case 7:selected=SPEAKER;break;
+        case 8:otherOut=true;break;
+        case 9:micBusy=true;break;
+        }
+        assert(direct_poll(&r)&&!direct_ready(&r));restored(&r,2);
+    }
+    puts("PASS paired Live, 15 no-write refusals, split rollback, 40 capture and handoff cases in both owner orders");
+}
+
 int main(void){
     assert(load_audio()&&libraries());
     AudioObjectGetPropertyData=graph;AudioObjectGetPropertyDataSize=size_of;
@@ -193,6 +281,7 @@ int main(void){
     direct_folder=open_folder;direct_clock=clock_now;
     DirectRoute r;
 
+    pair_tests();
     /* The only permitted overlap is the pinned silent monitor leaving.
        Never report ready while the old output is still open. */
     baseline();podsBusy=warmWriter=true;

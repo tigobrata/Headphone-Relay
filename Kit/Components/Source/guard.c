@@ -127,10 +127,22 @@ static int game_owner(void){
        An OS-wide Game Mode signal or another game's session is insufficient. */
     return mode()==1?pid:0;
 }
+/* Membership comes from Core Audio. For two engines also require the same
+   running executable. No project names or Live preferences are inspected. */
+static bool matching_install(DirectRoute *r){
+    if(!r->partnerPid)return true;
+    char a[PATH_MAX],b[PATH_MAX];
+    struct stat s;
+    return r->livePid>1&&r->partnerPid>1&&r->livePid!=r->partnerPid&&
+        r->livePid<=INT_MAX&&r->partnerPid<=INT_MAX&&
+        !kill((int)r->livePid,0)&&!kill((int)r->partnerPid,0)&&
+        proc_pidpath((int)r->livePid,a,sizeof a)>0&&proc_pidpath((int)r->partnerPid,b,sizeof b)>0&&
+        !strcmp(a,b)&&!lstat(a,&s)&&S_ISREG(s.st_mode);
+}
 static bool still_quiet(OutputReport first,int watcher,DirectRoute *r){
     OutputReport last;
     if(!r->livePid||front_pid()!=(int)r->livePid||paused()||!watcher||watcher!=game_owner())return false;
-    return quiet_output(&last)&&continuing_silence(first,last)&&r->ap==destination();
+    return matching_install(r)&&quiet_output(&last)&&continuing_silence(first,last)&&r->ap==destination();
 }
 static bool requested_stop(int timeout){
     struct pollfd poller={.fd=0,.events=POLLIN};
@@ -147,7 +159,8 @@ static int run_guard(bool check){
     int lock=lifecycle(check);
     if(lock<0){puts(check?"STANDARD":"CANCELLED");return check?3:0;}
     DirectRoute r={0};
-    const char *issue=direct_prepare_for(&r,(U)monitor);
+    int front=front_pid();
+    const char *issue=direct_prepare_pair(&r,(U)monitor,front>1?(U)front:0);
     bool active=false,attempted=false;
     if(!issue&&!still_quiet(first,watcher,&r))issue=DIRECT_CHANGED;
     if(!issue&&!check){

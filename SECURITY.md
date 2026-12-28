@@ -1,4 +1,4 @@
-# Security and support · Headphone Relay 0.3.7 experimental for Ableton Live · build 37.2
+# Security and support · Headphone Relay 0.3.7 experimental for Ableton Live · build 37.3
 
 These notes cover the experimental automatic route for Ableton Live. [Return to the stable download](https://github.com/tigobrata/Headphone-Relay/tree/main). The [Universal preview](https://github.com/tigobrata/Headphone-Relay/tree/experimental-universal) has separate [security notes](https://github.com/tigobrata/Headphone-Relay/blob/experimental-universal/SECURITY.md). [Check the included versions](RELEASE.md#versions-in-this-download).
 

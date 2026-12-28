@@ -6,7 +6,7 @@
 
 Keep only one version installed at a time. This preview uses the same app name, login items, output and Game Mode settings as 0.3.6. It can replace an existing copy. Keep the matching uninstaller from each ZIP.
 
-**0.3.7 · Experimental · build 37.2.** Click the version below the switch or choose **About** in the app menu or Settings to see the exact build.
+**0.3.7 · Experimental · build 37.3.** Click the version below the switch or choose **About** in the app menu or Settings to see the exact build.
 
 <img src="docs/monitoring.png" width="356" alt="Headphone Relay 0.3.7 showing the Experimental label underneath the switch">
 
@@ -19,7 +19,7 @@ Right-click the Dock icon or open Settings to see the current route.
 - **Standard audio** uses the regular relay. It can already have Game Mode on.
 - **✓ Lower latency** means the shorter route and Game Mode are both active. The checkmark only appears after verification. A Game Mode banner alone cannot confirm which route is active.
 
-The first passage uses standard audio. The change needs a single Live audio engine, no Live input, a sustained session followed by several quiet seconds in Live, and no competing audio or recording. If any check fails, the app quietly stays on standard audio. It can try again after new playback. The app detects quiet audio, so a long musical rest can also qualify. Switching can briefly interrupt the next sound.
+Leave **Live AirPods** selected in Live. You can keep two sessions from the same Live installation open. The first passage plays through standard audio. After sustained playback, a few quiet seconds with either session in front give the app time to try the shorter path. Active Live inputs, other audio or a recording prevent the switch. With two sessions the checkmark waits until both reach the same AirPods. If they split, the app attempts to restore standard audio. If any check fails, the app quietly stays on standard audio. It can try again after new playback. The app detects quiet audio, so a long musical rest can also qualify. Switching can briefly interrupt the next sound.
 
 **Handoff and recording.** The short path can keep your AirPods and Game Mode active through pauses. Select your AirPods on the phone or choose **Release for iPhone** to hand off. When you select them again in Mac Sound, playback starts on the standard path. A supported system recording can continue on a verified single path. Other input, another audio app or losing the selected output can end the short path. Keep BlackHole installed for standard playback and recovery.
 
@@ -42,7 +42,7 @@ You’ll need an Apple silicon Mac with macOS 15 or later, AirPods and Ableton L
 SHA-256 of the 0.3.7 experimental download
 
 ```text
-89e636809016da82830f2d9f93a44677e2079572998262277cdb461c28aaacd2
+9c8e44b5515f85e2b41d1e0cf32e665f43c9ef438de259d6f939bcadf2a910ec
 ```
 
 A matching digest confirms you have the same file. See [security notes](SECURITY.md) for what it can verify.

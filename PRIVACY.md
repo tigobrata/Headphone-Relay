@@ -1,4 +1,4 @@
-# Privacy · Headphone Relay 0.3.7 experimental for Ableton Live · build 37.2
+# Privacy · Headphone Relay 0.3.7 experimental for Ableton Live · build 37.3
 
 Opening the menu bar panel shows the current switch state. Only changing the switch starts or stops monitoring. See [component versions](RELEASE.md#versions-in-this-download).
 
@@ -8,7 +8,7 @@ The app has no analytics, accounts, internet service, remote control server, cod
 
 ## Automatic lower latency
 
-While On, the app checks local monitor reports for a quiet pause after sustained playback. A bundled helper checks the active audio clients, selected device, foreground process ID and the existing Game Mode request. It can temporarily change the one device behind Live AirPods and request Game Mode. It uses a private, local recovery receipt with a digest of the selected device identifier. It opens no microphone and does not read or record audio. The shorter route ends on restoration, handoff, incompatible input or another app taking audio. A failed restoration can leave the receipt for recovery.
+While On, the app checks local monitor reports for a quiet pause after sustained playback. A bundled helper checks the active audio clients, selected device, foreground process ID and the existing Game Mode request. For two Live engines it compares their running executable paths locally. It reads no Live project files or session logs. It can temporarily change the one device behind Live AirPods and request Game Mode. It uses a private, local recovery receipt with a digest of the selected device identifier. It opens no microphone and does not read or record audio. The shorter route ends on restoration, handoff, incompatible input or another app taking audio. A failed restoration can leave the receipt for recovery.
 
 ## Setup and recording
 

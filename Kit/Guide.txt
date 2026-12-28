@@ -34,9 +34,9 @@ On starts the monitor and Game Mode helper at login. When you play through stere
 
 Off stops the monitor and helpers across logins. Live stays silent on this output until you turn it back on. To listen elsewhere, explicitly select another output in Live.
 
-AUTOMATIC LOWER LATENCY   ·   EXPERIMENTAL BUILD 37.2
+AUTOMATIC LOWER LATENCY   ·   EXPERIMENTAL BUILD 37.3
 
-Leave the switch On and play normally. Live starts with standard audio and automatic Game Mode. The app looks for sustained playback followed by several seconds of quiet while editing in Live. When there is one Live audio engine, no Live input and no other audio, it can connect Live AirPods directly to the selected stereo AirPods. This skips the normal queue without changing the buffer. A long musical rest can count as a pause. A transition can briefly interrupt sound.
+Leave the switch On and play normally. Live starts with standard audio and automatic Game Mode. The app looks for sustained playback followed by several seconds of quiet while editing in Live. With one Live engine or two from the same installation, no Live input and no other audio, it can connect Live AirPods directly to the selected stereo AirPods. You can leave both sessions open with Live AirPods selected in each. The app checks both before showing a checkmark and attempts to restore the previous route if they split. This skips the normal queue without changing the buffer. A long musical rest can count as a pause. A transition can briefly interrupt sound.
 
 The Dock menu and Settings show Standard audio or a checkmark beside Lower latency. The checkmark means the route and Game Mode are verified. No separate control is needed. A Game Mode banner can appear on either route. Keep BlackHole installed.
 
