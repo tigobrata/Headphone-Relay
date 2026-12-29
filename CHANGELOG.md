@@ -1,5 +1,11 @@
 # Version history · 0.5.0 experimental unified preview
 
+## 0.5.0 · Unified preview · build 50.3
+
+- The same download now targets **macOS Sonoma 14 and later on M1 and newer Macs**, including setup, Game Mode helpers and the uninstaller. [Sonoma test coverage](RELEASE.md#macos-sonoma)
+- If Core Audio cannot report which apps use the output on Sonoma, the optional Ableton setup stops before changing any audio devices. Regular AirPods playback remains available.
+- Keeps the 37.17 audio monitor and existing mode choices. If you use the optional banner filter, macOS may ask you to approve the rebuilt helper again.
+
 ## 0.5.0 · Unified preview · build 50.2
 
 - New installs start in Automatic. Choose your AirPods in Mac Sound, turn Relay on and close the window. No driver or microphone permission is needed for everyday Mac playback.

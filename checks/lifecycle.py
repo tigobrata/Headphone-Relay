@@ -4,6 +4,8 @@ from pathlib import Path
 import tempfile,hashlib,subprocess as sp,shutil,os,sys,plistlib
 def sha(f):return hashlib.sha256(f.read_bytes()).hexdigest()
 here=Path(__file__).resolve().parent
+sonoma = sys.argv[2:] == ['--sonoma']
+system_version = '14.0' if sonoma else '15.0'
 def put(f,s):
     f.write_text('#!/bin/zsh -f\nset -eu\n'+s+'\n')
     f.chmod(0o755)
@@ -19,7 +21,9 @@ def make(src,dest,old=False):
     for f in files:
         s=f.read_text()
         s=s.replace('/bin/launchctl','"$HOME/service"').replace('/usr/bin/getconf DARWIN_USER_TEMP_DIR','"$HOME/tmpStub"').replace('/bin/sleep 1','/bin/sleep 0.02').replace('/bin/sleep 0.2','/bin/sleep 0.01')
-        s=s.replace('/usr/sbin/sysctl -n hw.optional.arm64','echo 1').replace('/usr/bin/sw_vers -productVersion','echo 15.0')
+        s=s.replace('/usr/sbin/sysctl -n hw.optional.arm64','print -r -- 1').replace('/usr/bin/sw_vers -productVersion','echo '+system_version)
+        s=s.replace('"$wnew" --live-support','"$HOME/capabilityStub"')
+        assert '--live-support' not in s
         s=s.replace('"$recovery" --release-automatic','"$HOME/hardware" --release-automatic')
         assert '"$recovery" --' not in s
         for arg in ['--check-removal','--check','--create-output','--remove-output']:
@@ -35,7 +39,7 @@ def make(src,dest,old=False):
         before=sha(policy)
         policy.write_text(policy.read_text().replace('/Library/Preferences/com.apple.gamepolicyd','"$HOME/dummy"').replace('/usr/bin/defaults','./preferencesStub'))
         setup=p/'Setup.zsh'
-        code=setup.read_text().replace(before,sha(policy)).replace('/usr/sbin/sysctl -n hw.optional.arm64','echo 1').replace('/usr/bin/sw_vers -productVersion','echo 15.0')
+        code=setup.read_text().replace(before,sha(policy)).replace('/usr/sbin/sysctl -n hw.optional.arm64','print -r -- 1').replace('/usr/bin/sw_vers -productVersion','echo '+system_version)
         code=code.replace('/usr/bin/getconf DARWIN_USER_TEMP_DIR','"$HOME/tmpStub"').replace('/bin/launchctl','"$HOME/service"').replace('/usr/bin/osascript','./authStub').replace('/bin/sleep 1','/bin/sleep 0.01').replace('./Watcher --mode','true').replace('./Watcher --check','true')
         assert not any(t in code+policy.read_text() for t in ['/bin/launchctl','/usr/bin/getconf','/usr/bin/defaults','/usr/bin/osascript','/Library/Preferences/','./Watcher --'])
         setup.write_text(code)
@@ -143,6 +147,39 @@ case "$1" in
  *) exit 99 ;;
 esac''')
     ctrl=home/'Components';make(Path(sys.argv[1]),ctrl)
+    put(home/'capabilityStub','print check >>"$HOME/capabilityCalls"\n[[ "$SCENARIO" != missingMetadata ]]')
+    if sonoma:
+        switch=ctrl/'Switch.command'
+        setup=ctrl/'Optional/Live AirPods Game Mode/Payload/Setup.zsh'
+        for script in (switch,setup):
+            saved=script.read_text()
+            for find,change,reason in [('echo 14.0','echo 13.6.1','Sonoma'),('echo 14.0','echo broken','Sonoma'),
+                                      ('$(print -r -- 1','$(print -r -- 0','Apple silicon')]:
+                assert saved.count(find)==1,(script,find,saved.count(find))
+                script.write_text(saved.replace(find,change))
+                assert reason in call('Switch','native',fail=True)
+                assert not (home/'prompts').exists() and not addon.exists() and not d.exists()
+                script.write_text(saved)
+        call('Switch','native',scenario='noDriver')
+        assert not (home/'capabilityCalls').exists()
+        for operation in ('live-only','add'):
+            assert 'Core Audio cannot identify' in call('Switch',operation,scenario='missingMetadata',fail=True)
+            assert call('Switch','status').strip()=='on automatic native'
+            assert not (home/'hardwareCalls').exists() and not d.exists()
+        assert (home/'prompts').read_text().splitlines()==['enable']
+        call('Switch','off')
+        assert call('Switch','status').strip()=='off automatic native'
+        call('Switch','on')
+        call('Switch','add')
+        assert (home/'capabilityCalls').read_text().splitlines()==['check']*3
+        assert call('Switch','status').strip()=='on automatic live'
+        verify(True)
+        call('Switch','off')
+        verify(False)
+        call('Uninstall')
+        assert not addon.exists() and not service.exists() and not bus.exists()
+        print('PASS Sonoma native, gating, no metadata, Live retry, Off and removal')
+        sys.exit(0)
     if len(sys.argv)>2 and sys.argv[2]=='--journey':
         mode=d.parent/'Headphone Relay Switch/mode'
         prompts=home/'prompts'

@@ -145,10 +145,22 @@ monitor(){
 platform(){
     local v
     v=$(/usr/bin/sw_vers -productVersion) || return 1
-    [[ ${v%%.*} == <-> && ${v%%.*} -ge 15 && "$(/usr/sbin/sysctl -n hw.optional.arm64 2>/dev/null)" == 1 ]]
+    [[ $v == <->(|.<->|.<->.<->) && ${v%%.*} -ge 14 && "$(/usr/sbin/sysctl -n hw.optional.arm64 2>/dev/null)" == 1 ]] || return 1
+    osmajor=${v%%.*}
 }
-# Require the bundled observer for On. Never replace an unfamiliar binary.
+# An existing 37.12–50.2 observer has the same lease protocol, but needs macOS 15.
+# Keep that exact, verified installation on newer systems, including Mac-only setups.
 current_watcher(){ plain "$watcher" && [[ "$(digest "$watcher")" == "$wwant" ]]; }
+bundled_watcher(){
+    plain "$wnew" && [[ ! -L $kit/Optional && ! -L $automation && ! -L $automation/Payload &&
+        -x $wnew && "$(digest "$wnew")" == "$wwant" ]] &&
+        /usr/bin/codesign --verify --strict "$wnew" 2>/dev/null
+}
+compatible_watcher(){
+    current_watcher && return 0
+    [[ $osmajor -ge 15 ]] && plain "$watcher" &&
+        [[ "$(digest "$watcher")" == 90e9c5c9461d3b6d38151c9ba0ea4f668f26155405d7189c9a6af064f07df312 ]]
+}
 # Detect the integration from installed files, never from a saved preference.
 # Partial installs and an orphaned job must go through Power.command verification.
 profile(){
@@ -191,7 +203,7 @@ configured(){
         [[ "$(plist CFBundleShortVersionString "$dir/Live AirPods.app/Contents/Info.plist")" == 0.3.7 ]] &&
         [[ "$(plist CFBundleVersion "$dir/Live AirPods.app/Contents/Info.plist")" == 37.17 ]] || return 1
     fi
-    (( ${installed[(Ie)$observer]} )) && current_watcher && platform &&
+    (( ${installed[(Ie)$observer]} )) && platform && compatible_watcher &&
     [[ "$(/bin/sh "$automation/Payload/Policy.sh" read 2>/dev/null)" == 'false false' ]]
 }
 alive(){
@@ -323,7 +335,7 @@ if [[ $mode == off ]]; then
     err 'Off could not be verified. Run Off again.' 1
 fi
 
-platform || err 'Automatic Game Mode requires an Apple silicon Mac with macOS 15 or later. Live itself can run under Rosetta.'
+platform || err 'Automatic Game Mode requires an Apple silicon Mac with macOS Sonoma 14 or later. Live itself can run under Rosetta.'
 if isdisabled "$observer" && ! (( ${paused[(Ie)$observer]} )); then
     err 'The Game Mode login helper was disabled outside Headphone Relay. Allow it in Login Items, then finish setup.'
 fi
@@ -336,9 +348,7 @@ wcheck(){
         err 'The Game Mode helper differs from its install receipt. Nothing was changed. See Settings → Maintenance.'
     wh=$(digest "$watcher") && (( ${wold[(Ie)$wh]} )) ||
         err 'The installed Game Mode Watcher is not a build this kit can replace. Nothing was changed. Use Off, or Settings → Maintenance → Reset setup.'
-    plain "$wnew" && [[ ! -L $kit/Optional && ! -L $automation && ! -L $automation/Payload &&
-        -x $wnew && "$(digest "$wnew")" == "$wwant" ]] &&
-        /usr/bin/codesign --verify --strict "$wnew" 2>/dev/null ||
+    bundled_watcher ||
         err 'The bundled Game Mode Watcher failed its integrity or signature check. Use the original kit. Nothing was changed.'
     if loaded "$observer"; then
         ! isdisabled "$observer" || err 'The Game Mode helper is still stopping. Run Off, then choose Set Up again. Nothing was changed.'
@@ -420,11 +430,17 @@ if [[ $mode == native ]]; then
     if ! here "$agents"; then /bin/mkdir -m 700 "$agents"; fi
     folder "$agents" || err 'Check the login items folder.'
     /bin/zsh -f "$kit/MenuBar.zsh" check >&2 || err 'Check the menu bar login item before setup.'
-    if (( ${installed[(Ie)$observer]} )); then current_watcher || err 'Check the existing Game Mode helper.'; fi
+    if (( ${installed[(Ie)$observer]} )); then compatible_watcher || err 'Check the existing Game Mode helper.'; fi
 elif [[ $mode == setup ]]; then
+    # Check Sonoma's Core Audio process list before changing a device, asking
+    # for any permission, or parking an existing monitor. Native mode needs none.
+    if [[ $osmajor == 14 ]]; then
+        bundled_watcher || err 'Check the bundled Game Mode helper.'
+        "$wnew" --live-support || err 'Core Audio cannot identify apps using the Live output. Update macOS and retry Set Up Ableton. You can still use your AirPods in Mac Sound.'
+    fi
     wneed=0 wwas=0 wstep=0 wh='' wbk='' wt=''
     # Refuse an unknown, changed, linked or unowned Watcher before Stage.zsh can update or park the monitor.
-    if (( ${installed[(Ie)$observer]} )) && [[ "$(digest "$watcher")" != "$wwant" ]]; then wneed=1; wcheck; fi
+    if (( ${installed[(Ie)$observer]} )) && ! compatible_watcher; then wneed=1; wcheck; fi
     /bin/zsh -f "$kit/MenuBar.zsh" check >&2 || err "Check the menu bar login item before setup."
     if (( wneed )); then
         # A running observer must update successfully or roll back before

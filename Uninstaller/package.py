@@ -75,11 +75,13 @@ def build(app, output, compiler=None):
                     CFBundleIdentifier=info["CFBundleIdentifier"] + ".uninstall",
                     CFBundleExecutable="Uninstall", NSHighResolutionCapable=True)
         (companion / "Contents/Info.plist").write_bytes(plistlib.dumps(meta))
+        minimum = meta["LSMinimumSystemVersion"]
+        require(minimum == "14.0", "Unexpected deployment target")
         if compiler:
-            compiler(work / "uninstall.c", exe, "arm64", "15.0")
+            compiler(work / "uninstall.c", exe, "arm64", minimum)
         else:
             subprocess.run(["/usr/bin/xcrun", "--sdk", "macosx", "clang", "-O2", "-g0",
-                            "-arch", "arm64", "-mmacosx-version-min=15.0", "-std=gnu11",
+                            "-arch", "arm64", "-mmacosx-version-min=" + minimum, "-std=gnu11",
                             "-fstack-protector-strong", work / "uninstall.c", "-o", exe], check=True)
         subprocess.run(["/usr/bin/codesign", "--force", "--sign", "-", "--options", "runtime",
                         "--timestamp=none", companion], check=True)

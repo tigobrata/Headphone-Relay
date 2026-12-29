@@ -1,6 +1,6 @@
 """Check published app versions and download integrity without installing anything."""
 from pathlib import Path
-import ast, hashlib, plistlib, zipfile
+import ast, hashlib, plistlib, zipfile, runpy
 
 root = Path(__file__).resolve().parents[1]
 def check(ok, message):
@@ -28,6 +28,7 @@ package = packages[0]
 check(f"-{release}-" in package.name and package.name in read("README.md"), "Check download link")
 check(hashlib.sha256(package.read_bytes()).hexdigest() in read("README.md"), "Check download hash")
 with zipfile.ZipFile(package) as archive:
+    runpy.run_path(str(root / "checks/compatibility.py"))["check_archive"](archive)
     entries = [plistlib.loads(archive.read(k)) for k in archive.namelist() if k.endswith("/Contents/Info.plist")]
 check(len(entries) == 5, "Expected four app bundles and one removal companion")
 companion = [i for i in entries if i["CFBundleIdentifier"] == panel["CFBundleIdentifier"] + ".uninstall"]
@@ -40,6 +41,8 @@ for key in ("panel", "monitor", "banner", "session"):
     data = plistlib.loads((root / name).read_bytes())
     actual = by_id.pop(data["CFBundleIdentifier"])
     check(version(actual) == version(data), f"{name} differs from download")
+    check(actual.get("LSMinimumSystemVersion") == data.get("LSMinimumSystemVersion") == "14.0",
+          f"{name} requires a different macOS release")
     if key == "panel":
         check(actual.get("HRReleaseChannel") == panel.get("HRReleaseChannel"),
               "The installed release label must match the source")
@@ -88,6 +91,8 @@ if channel == "experimental-unified":
         for entry in (session, guard):
             check(b"--during-live-ready" in archive.read(entry), "Session readiness protocol missing")
         observer = archive.getinfo(kit + gm + "Payload/Watcher")
+        for entry in (archive.read(kit+"Switch.command"), archive.read(observer)):
+            check(b"--live-support" in entry, "Missing Sonoma Live compatibility check")
         check(observer.external_attr >> 16 & 0o111, "Game Mode observer is not executable")
         panel_image = archive.read("Headphone Relay.app/Contents/MacOS/LiveAirPodsSetup")
         titles = ("Operating Mode", "Automatic", "Ableton Only", "Universal Only", "Set Up Ableton")

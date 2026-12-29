@@ -130,7 +130,7 @@ disclose(){
 }
 [[ "$(/usr/sbin/sysctl -n hw.optional.arm64)" == 1 ]] || die 'Headphone Relay needs Apple silicon.'
 osversion=$(/usr/bin/sw_vers -productVersion)
-(( ${osversion%%.*} >= 15 )) || die 'macOS 15 or later is required.'
+[[ $osversion == <->(|.<->|.<->.<->) && ${osversion%%.*} -ge 14 ]] || die 'macOS Sonoma 14 or later is required.'
 [[ -x Watcher && -x "$app/Contents/MacOS/Session" ]] || die 'The Game Mode files in this copy of Headphone Relay are incomplete. Reinstall it, then choose Set Up.'
 print -r -- '@WATCHER@  Watcher' | /usr/bin/shasum -a 256 -c - >/dev/null || die 'Unexpected Game Mode payload.'
 print -r -- '@SESSION@  Live Session.app/Contents/MacOS/Session' | /usr/bin/shasum -a 256 -c - >/dev/null || die 'Unexpected Game Mode payload.'

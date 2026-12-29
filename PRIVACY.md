@@ -1,6 +1,8 @@
-# Privacy · Headphone Relay 0.5.0 unified preview · build 50.2
+# Privacy · Headphone Relay 0.5.0 unified preview · build 50.3
 
 For normal Mac playback, Automatic and Universal Only use the existing stereo AirPods connection. Setup installs the Game Mode helper and menu bar control. Neither BlackHole nor microphone permission is required for this. The helper can check selected audio devices and active output clients.
+
+On Sonoma, the optional Ableton setup asks Core Audio for the size of its process list. This check reads no process names or audio and saves nothing.
 
 With the optional Ableton output installed, the monitor uses the default output callback timing. Development tests of power and Bluetooth timing are separate from the installed app.
 

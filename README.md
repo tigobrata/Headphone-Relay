@@ -4,11 +4,11 @@
 
 Choose your AirPods in Mac Sound. Turn on Headphone Relay once. It asks macOS for Game Mode across apps to reduce Bluetooth delay, even through pauses. Close the window and keep listening.
 
-**Experimental · build 50.2.** [0.3.6 remains the latest stable download](https://github.com/tigobrata/Headphone-Relay/tree/main). This preview keeps the 37.17 audio engine. Choose **About** to check your build.
+**Experimental · build 50.3.** [0.3.6 remains the latest stable download](https://github.com/tigobrata/Headphone-Relay/tree/main). This preview keeps the 37.17 audio engine. Choose **About** to check your build.
 
 ## Set up once
 
-You’ll need AirPods and an Apple silicon Mac running macOS 15 or later. Hardware testing so far is on macOS 26.5.
+You’ll need AirPods and an **Apple silicon Mac (M1 or newer) running macOS Sonoma 14 or later**. The app and uninstaller now target Sonoma. We tested the setup steps with simulated Sonoma versions on macOS 26.5. We still need [confirmation on a real M1 running Sonoma](https://github.com/tigobrata/Headphone-Relay/issues/1).
 
 1. Unzip the download. Drag **Headphone Relay** into **Applications**. Keep the matching uninstaller.
 2. Select your stereo **AirPods** in Mac Sound. Open Headphone Relay and choose **Turn On**.
@@ -18,17 +18,17 @@ You’ll need AirPods and an Apple silicon Mac running macOS 15 or later. Hardwa
 
 **What you’re approving** — Two Mac-wide settings let other games use Game Mode without focus or full screen, even while Relay is off. Game Mode can slow background work. **Settings → Maintenance → Reset Setup** restores the original values. [Battery estimates](https://github.com/tigobrata/Headphone-Relay/blob/main/FAQ.md#what-would-that-mean-over-a-workday)
 
-**Upgrading?** Pause playback and recording. Quit the old app and replace it in Applications. Choose **Set Up** if prompted. Existing Live installations start in **Ableton Only** unless you had enabled Universal in build 50.1. Choose **Settings → Operating Mode → Automatic** for all apps and automatic shorter routing. If you’re coming from the [0.4.0 Universal experiment](https://github.com/tigobrata/Headphone-Relay/tree/experimental-universal), remove its separate virtual output using its own uninstaller first.
+**Upgrading?** Pause playback and recording. Quit the old app and replace it in Applications. Choose **Set Up** if prompted. Build 50.2 keeps its saved mode. Older Live installations start in **Ableton Only** unless you enabled Universal in build 50.1. Choose **Settings → Operating Mode → Automatic** for all apps and automatic shorter routing. If you’re coming from the [0.4.0 Universal experiment](https://github.com/tigobrata/Headphone-Relay/tree/experimental-universal), remove its separate virtual output using its own uninstaller first.
 
 **First launch.** The experimental download has an ad hoc signature and no Apple notarization. If macOS cannot verify the developer, review [Apple’s instructions](https://support.apple.com/en-us/102445). Only if you trust this copy, try opening it once, then use **System Settings → Privacy & Security → Open Anyway** if offered. Stop if macOS reports damage or malware. Leave Gatekeeper enabled.
 
 <details>
 <summary>Verify the ZIP</summary>
 
-SHA-256 of the 0.5.0 build 50.2 download
+SHA-256 of the 0.5.0 build 50.3 download
 
 ```text
-df6a02138d45417692139a057525ea7ce3bb548957a6646499dbbdd9ef8d088f
+24efa402ff69ba0da3706d2b48e72ab0f6614451406a92191749da620e82dcee
 ```
 
 A matching digest confirms you have the same file. See [security notes](SECURITY.md) for what it can verify.
@@ -64,6 +64,8 @@ For silent iPhone handoff and supported screen recordings, add the dedicated **L
 1. Install [BlackHole 2ch](https://existential.audio/blackhole/) and reserve it for Live. Keep your usual Mac input and output.
 2. Pause playback and recording. With Relay on, open its gear menu and choose **Set Up Ableton**. If prompted, allow **Live AirPods** microphone access to read the BlackHole virtual input.
 3. In **Live → Settings → Audio**, choose **Live AirPods (0 In, 2 Out)** as output, **48 kHz**, **512 samples** and **Main 1/2**. For playback only, choose **No Device** as input. Start at low volume.
+
+On Sonoma, Relay first checks whether Core Audio can identify which apps are using the output. If that check fails, it leaves your audio devices alone. Keep listening through the AirPods in Mac Sound and retry after updating macOS.
 
 ## Settings
 

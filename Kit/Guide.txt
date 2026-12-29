@@ -10,9 +10,11 @@ This experimental build has an ad hoc signature. Apple has not verified the deve
 
 https://support.apple.com/en-us/102445
 
-SET UP ONCE   ·   HEADPHONE RELAY 0.5.0 PREVIEW   ·   BUILD 50.2
+SET UP ONCE   ·   HEADPHONE RELAY 0.5.0 PREVIEW   ·   BUILD 50.3
 
-On an Apple silicon Mac with macOS 15 or later, choose your stereo AirPods in Mac Sound. Open Headphone Relay from Applications, click Turn On and review the one-time Game Mode approval. Close the window and play as usual. Automatic works across apps without a driver or microphone permission. Keep the app running. The headphones in the menu bar open a small On/Off switch. You can also right-click the Dock icon.
+Sonoma support is experimental. Use the latest update available for your Mac. If Core Audio cannot identify apps, the optional Ableton setup stops before changing the audio device. You can still use the normal AirPods output.
+
+On an Apple silicon Mac (M1 or later) with macOS Sonoma 14 or later, choose your stereo AirPods in Mac Sound. Open Headphone Relay from Applications, click Turn On and review the one-time Game Mode approval. Close the window and play as usual. Automatic works across apps without a driver or microphone permission. Keep the app running. The headphones in the menu bar open a small On/Off switch. You can also right-click the Dock icon.
 
 Approval lets other games use Game Mode without focus or full screen for everyone on this Mac. Background work can slow down. Off ends Relay’s requests and leaves the settings saved. Settings → Maintenance → Reset Setup restores both original values. It may require administrator approval.
 

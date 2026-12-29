@@ -6,6 +6,7 @@ src=Path(__file__).resolve().parent
 comp=src/'Kit/Components'
 gm=Path('Optional/Live AirPods Game Mode')
 version='0.5.0'
+minimum_os='14.0'
 def run(*a,**kw):
     subprocess.run(list(map(str,a)),check=True,**kw)
 def sha(f):return hashlib.sha256(f.read_bytes()).hexdigest()
@@ -35,7 +36,7 @@ def tests(scratch):
     for folder in (comp/'Source',comp/gm/'Source'):
         for f in sorted(folder.glob('test*.c')):
             out=scratch/f.stem
-            compile_file(f,out,platform.machine(),'14.0')
+            compile_file(f,out,platform.machine(),minimum_os)
             run(out,cwd=scratch,timeout=35)
 def build(out,identity='-',test=True):
     if sys.platform!='darwin' or os.geteuid()==0:raise SystemExit('Build as a standard user on macOS.')
@@ -68,12 +69,13 @@ def build(out,identity='-',test=True):
             images=[]
             for arch in archs:
                 obj=work/(file.stem+'-'+arch)
-                compile_file(file,obj,arch,'14.0' if univ else '15.0')
+                compile_file(file,obj,arch,minimum_os)
                 images.append(obj)
             universal(images,target)
         def bundle(kind,folder,file,univ=False):
             data=plistlib.loads((src/(kind+'.plist')).read_bytes())
             if data['CFBundleShortVersionString']!=dict(panel=version,session='0.3.7',monitor='0.3.7',banner='0.3.1')[kind]:raise ValueError('version')
+            if data['LSMinimumSystemVersion']!=minimum_os:raise ValueError('deployment target')
             exe=folder/'Contents/MacOS'/data['CFBundleExecutable']
             exe.parent.mkdir(parents=True)
             (folder/'Contents/Info.plist').write_bytes(plistlib.dumps(data))
@@ -112,6 +114,7 @@ def build(out,identity='-',test=True):
             for check in ('lifecycle.py','addon.py','filter.py','quick.py','menubar.py'):
                 run(sys.executable,'-I','-B',src/'checks'/check,co)
             run(sys.executable,'-I','-B',src/'checks/lifecycle.py',co,'--journey')
+            run(sys.executable,'-I','-B',src/'checks/lifecycle.py',co,'--sonoma')
             for template in sorted(kit.rglob('*.applescript')):
                 run('/usr/bin/osacompile','-o',work/(template.stem+'.scpt'),template)
         for leaf in ('LICENSE','PRIVACY.md','SECURITY.md','NOTICES.md'):

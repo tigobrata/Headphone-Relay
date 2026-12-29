@@ -196,6 +196,14 @@ static void observe(int seconds){
         if(seconds)usleep(250000);
     }while(nanos()<end);
 }
+/* Only check whether the system exposes a usable process list. Do not fetch
+   process IDs, open a device, start a session, or read audio during setup. */
+static bool live_process_support(void){
+    Address processes={'prs#',GLOBAL,0};
+    U size=0;
+    return !AudioObjectGetPropertyDataSize(SYSTEM,&processes,0,NULL,&size)
+        && size%sizeof(U)==0 && size<=512*sizeof(U);
+}
 #ifndef UNIT_TEST
 int main(int argc,char **argv){
     umask(077);
@@ -206,6 +214,7 @@ int main(int argc,char **argv){
         return 0;
     }
     if(!load_audio())return 3;
+    if(argc==2&&!strcmp(argv[1],"--live-support"))return live_process_support()?0:3;
     if(argc==2&&!strcmp(argv[1],"--focus-check")){
         int front=front_pid();
         printf("Active Live instance on dedicated output=%d, idle report=%d, stereo selected=%d\n",
