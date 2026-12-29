@@ -1,10 +1,12 @@
 # Headphone Relay
 
-[**Download for Mac · 0.3.6 · Latest stable (ZIP)**](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/main/Headphone-Relay-0.3.6-with-Uninstaller-macOS.zip) · [Set up](#set-up-once) · [On/Off](#everyday-use) · [FAQ](FAQ.md) · [Uninstall](#uninstall) · [Version history](CHANGELOG.md)
+[**Download for Mac · 0.3.6 · Latest stable (macOS 15+, ZIP)**](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/main/Headphone-Relay-0.3.6-with-Uninstaller-macOS.zip) · [Set up](#set-up-once) · [On/Off](#everyday-use) · [FAQ](FAQ.md) · [Uninstall](#uninstall) · [Version history](CHANGELOG.md)
 
 Play Ableton Live through your AirPods with less Bluetooth delay. Headphone Relay asks macOS for Game Mode when Live plays through your AirPods.
 
-**For everyday Ableton sessions, use 0.3.6 (build 36.1).** The ZIP includes the app and its matching uninstaller.
+**On macOS 15 or later**, use 0.3.6 (build 36.1) for everyday Ableton sessions. The ZIP includes the app and matching uninstaller.
+
+**On macOS Sonoma 14**, use the [unified preview for M1 and newer Macs](#experimental-builds). We’re looking for [confirmation on a real M1 running Sonoma](https://github.com/tigobrata/Headphone-Relay/issues/1).
 
 ## Everyday use
 
@@ -45,7 +47,7 @@ If you decide to stay on the Mac, choose **Resume on Mac** in the same menu.
 
 [**Try 0.5.0 for Mac · Unified preview with uninstaller**](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/experimental-unified/Headphone-Relay-0.5.0-experimental-with-Uninstaller-macOS.zip) · [Setup and source](https://github.com/tigobrata/Headphone-Relay/tree/experimental-unified) · [Which setting should I use?](FAQ.md#which-setting-should-i-use)
 
-**0.5.0 preview only · build 50.2** — Choose AirPods in Mac Sound and turn Relay on. **Automatic** requests Game Mode across apps, even during pauses. You can try it without Ableton, BlackHole or microphone access.
+**0.5.0 preview · build 50.3 · macOS 14+** — Choose AirPods in Mac Sound and turn Relay on. **Automatic** requests Game Mode across apps, even during pauses. You can try it without Ableton, BlackHole or microphone access.
 
 **1. Open Settings.** Click the gear at the top right of the Headphone Relay window and choose [**Operating Mode**](https://github.com/tigobrata/Headphone-Relay/tree/experimental-unified#settings).
 

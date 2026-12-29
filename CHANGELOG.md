@@ -6,6 +6,12 @@
 
 **Upgrading from 0.3.4?** Click the headphones to see the switch, then use the switch to change playback. The audio engine is unchanged. The stable Mac download is ad hoc signed and has no Apple notarization.
 
+## 0.5.0 · Unified preview
+
+- **Build 50.3** targets macOS Sonoma 14 and later on M1 and newer Macs. The optional Ableton setup checks for Core Audio process information before changing any devices on Sonoma. [Compatibility checks and limits](https://github.com/tigobrata/Headphone-Relay/blob/experimental-unified/RELEASE.md#macos-sonoma)
+- **Build 50.2** added driver-free setup for normal Mac audio and a single Operating Mode menu for Automatic, Ableton Only and Universal Only.
+- **Build 50.1** brought lower latency and Universal into one app. [Full preview history](https://github.com/tigobrata/Headphone-Relay/blob/experimental-unified/CHANGELOG.md)
+
 ## 0.4.0 · Experimental Universal preview
 
 - **Build 40.1** shows the release channel and version below the switch. Click it to open the native About window. The audio components are unchanged. Keep the uninstaller from the same ZIP.

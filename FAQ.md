@@ -2,6 +2,12 @@
 
 [Download and setup](README.md#set-up-once) · [Versions](README.md#experimental-builds) · [Uninstall](README.md#uninstall)
 
+## Can I use Headphone Relay on an M1 running Sonoma?
+
+The [unified preview](https://github.com/tigobrata/Headphone-Relay/tree/experimental-unified#set-up-once) targets **Apple silicon from M1 onward and macOS 14 or later**. Choose **About** and check for build **50.3**. The previous builds require macOS 15.
+
+[Apple supports Game Mode on Sonoma](https://support.apple.com/en-us/105118) for compatible full-screen games. Relay also needs macOS to honor a background request. We verified the package and simulated setup on a newer Mac. [Testing on an M1 running Sonoma](https://github.com/tigobrata/Headphone-Relay/issues/1) is still open.
+
 ## Why doesn’t Apple leave Game Mode on all the time?
 
 Apple hasn’t explained that decision in its [Game Mode guide](https://support.apple.com/en-us/105118). The guide describes a trade-off. Game Mode doubles the Bluetooth sampling rate to reduce wireless latency. It also prioritizes the game on the CPU and GPU, which can slow background work. Apple normally turns it on for a full-screen game.
@@ -36,7 +42,7 @@ Stable 0.3.6 requests Game Mode automatically during Live playback. In the [unif
 
 ## Which setting should I use?
 
-For everyday Ableton sessions, [0.3.6 is the stable download](README.md). To try faster AirPods across apps, use the [0.5.0 preview, build 50.2](https://github.com/tigobrata/Headphone-Relay/tree/experimental-unified). Choose AirPods in Mac Sound, turn on Headphone Relay and close the window. Keep the app running.
+For everyday Ableton sessions on macOS 15 or later, [0.3.6 is the stable download](README.md). To try faster AirPods across apps, use the [0.5.0 preview, build 50.3](https://github.com/tigobrata/Headphone-Relay/tree/experimental-unified). Choose AirPods in Mac Sound, turn on Headphone Relay and close the window. Keep the app running.
 
 New installs start in **Automatic**. To change it, open the gear menu and choose **Operating Mode**.
 
