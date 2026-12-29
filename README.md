@@ -1,12 +1,14 @@
 # Headphone Relay
 
-[**Download for Mac · 0.3.6 · Latest stable (macOS 15+, ZIP)**](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/main/Headphone-Relay-0.3.6-with-Uninstaller-macOS.zip) · [Set up](#set-up-once) · [On/Off](#everyday-use) · [FAQ](FAQ.md) · [Uninstall](#uninstall) · [Version history](CHANGELOG.md)
+Play Ableton Live through your AirPods with less Bluetooth delay. Both downloads include the app and matching uninstaller for **Apple silicon Macs (M1 or newer)**.
 
-Play Ableton Live through your AirPods with less Bluetooth delay. Headphone Relay asks macOS for Game Mode when Live plays through your AirPods.
+[**Download for macOS 15+ · 0.3.6 · Latest stable (ZIP)**](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/main/Headphone-Relay-0.3.6-with-Uninstaller-macOS.zip) · build 36.1 · [Set up for Ableton Live](#set-up-once)
 
-**On macOS 15 or later**, use 0.3.6 (build 36.1) for everyday Ableton sessions. The ZIP includes the app and matching uninstaller.
+[**Download for macOS Sonoma 14 · 0.5.0 preview (ZIP)**](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/experimental-unified/Headphone-Relay-0.5.0-experimental-with-Uninstaller-macOS.zip) · build 50.3 · [Set up the preview](https://github.com/tigobrata/Headphone-Relay/tree/experimental-unified#set-up-once)
 
-**On macOS Sonoma 14**, use the [unified preview for M1 and newer Macs](#experimental-builds). We’re looking for [confirmation on a real M1 running Sonoma](https://github.com/tigobrata/Headphone-Relay/issues/1).
+**Testing on an M1 running Sonoma?** Setup passed in simulation. Please [let us know if playback and Game Mode work on your Mac](https://github.com/tigobrata/Headphone-Relay/issues/1).
+
+[On/Off](#everyday-use) · [FAQ](FAQ.md) · [Uninstall](#uninstall) · [Version history](CHANGELOG.md)
 
 ## Everyday use
 
