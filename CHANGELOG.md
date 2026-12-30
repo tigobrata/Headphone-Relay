@@ -8,6 +8,7 @@
 
 ## 0.5.0 · Unified preview
 
+- **Build 50.9** introduces [Studio Reference for AirPods Pro 2](https://github.com/tigobrata/Headphone-Relay/tree/experimental-unified#studio-reference-in-live), matched A/B listening and Hear Difference. [Gain and peak tests](https://github.com/tigobrata/Headphone-Relay/blob/experimental-unified/RELEASE.md#measurements) · [Preview history](https://github.com/tigobrata/Headphone-Relay/blob/experimental-unified/CHANGELOG.md)
 - **Build 50.3** targets macOS Sonoma 14 and later on M1 and newer Macs. The optional Ableton setup checks for Core Audio process information before changing any devices on Sonoma. [Compatibility checks and limits](https://github.com/tigobrata/Headphone-Relay/blob/experimental-unified/RELEASE.md#macos-sonoma)
 - **Build 50.2** added driver-free setup for normal Mac audio and a single Operating Mode menu for Automatic, Ableton Only and Universal Only.
 - **Build 50.1** brought lower latency and Universal into one app. [Full preview history](https://github.com/tigobrata/Headphone-Relay/blob/experimental-unified/CHANGELOG.md)

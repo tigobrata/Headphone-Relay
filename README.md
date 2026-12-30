@@ -4,7 +4,7 @@ Play Ableton Live through your AirPods with less Bluetooth delay. Both downloads
 
 [**Download for macOS 15+ · 0.3.6 · Latest stable (ZIP)**](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/main/Headphone-Relay-0.3.6-with-Uninstaller-macOS.zip) · build 36.1 · [Set up for Ableton Live](#set-up-once)
 
-[**Download for macOS Sonoma 14 · 0.5.0 preview (ZIP)**](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/experimental-unified/Headphone-Relay-0.5.0-experimental-with-Uninstaller-macOS.zip) · build 50.3 · [Set up the preview](https://github.com/tigobrata/Headphone-Relay/tree/experimental-unified#set-up-once)
+[**Download for macOS 14+ · 0.5.0 preview with Studio Reference (ZIP)**](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/experimental-unified/Headphone-Relay-0.5.0-experimental-with-Uninstaller-macOS.zip) · build 50.9 · [Set up the preview](https://github.com/tigobrata/Headphone-Relay/tree/experimental-unified#set-up-once)
 
 **Testing on an M1 running Sonoma?** Setup passed in simulation. Please [let us know if playback and Game Mode work on your Mac](https://github.com/tigobrata/Headphone-Relay/issues/1).
 
@@ -49,7 +49,9 @@ If you decide to stay on the Mac, choose **Resume on Mac** in the same menu.
 
 [**Try 0.5.0 for Mac · Unified preview with uninstaller**](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/experimental-unified/Headphone-Relay-0.5.0-experimental-with-Uninstaller-macOS.zip) · [Setup and source](https://github.com/tigobrata/Headphone-Relay/tree/experimental-unified) · [Which setting should I use?](FAQ.md#which-setting-should-i-use)
 
-**0.5.0 preview · build 50.3 · macOS 14+** — Choose AirPods in Mac Sound and turn Relay on. **Automatic** requests Game Mode across apps, even during pauses. You can try it without Ableton, BlackHole or microphone access.
+**0.5.0 preview · build 50.9 · macOS 14+** — Choose AirPods in Mac Sound and turn Relay on. **Automatic** requests Game Mode across apps, even during pauses. You can try it without Ableton, BlackHole or microphone access.
+
+**New in the preview** · [Studio Reference for AirPods Pro 2](https://github.com/tigobrata/Headphone-Relay/tree/experimental-unified#studio-reference-in-live) adds optional EQ on the standard Live route. Compare **Hear Original** and **Hear Reference**, or play just the change with **Hear Difference**. Both comparison levels are about **4.6 dB quieter** to leave room for EQ peaks. Turn the volume down before switching Off or recording. You can [try a local audio file before installing](https://github.com/tigobrata/Headphone-Relay/tree/experimental-unified#listen-before-installing).
 
 **1. Open Settings.** Click the gear at the top right of the Headphone Relay window and choose [**Operating Mode**](https://github.com/tigobrata/Headphone-Relay/tree/experimental-unified#settings).
 

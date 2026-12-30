@@ -1,6 +1,6 @@
 # Headphone Relay 0.3.6 · Latest stable for Mac
 
-The recommended Ableton release is on `main`. [Lower latency](https://github.com/tigobrata/Headphone-Relay/tree/experimental-lower-latency) and [Universal](https://github.com/tigobrata/Headphone-Relay/tree/experimental-universal) are experimental. Changes to either branch do not change this download. Stable describes the recommended build. It remains ad hoc signed, without Apple notarization.
+The recommended Ableton release is on `main`. [Lower latency](https://github.com/tigobrata/Headphone-Relay/tree/experimental-lower-latency) and [Universal](https://github.com/tigobrata/Headphone-Relay/tree/experimental-universal) are experimental. The [unified preview](https://github.com/tigobrata/Headphone-Relay/tree/experimental-unified) includes Studio Reference. All preview downloads are separate from this stable app. Stable describes the recommended build. It remains ad hoc signed, without Apple notarization.
 
 ## What changed
 

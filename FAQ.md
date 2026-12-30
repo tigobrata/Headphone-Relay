@@ -54,6 +54,16 @@ New installs start in **Automatic**. To change it, open the gear menu and choose
 
 Upgrading from an earlier Live build? Relay keeps your previous scope. Existing Live users start in Ableton Only unless they enabled Universal in 50.1. Choose Automatic to use both features.
 
+## Can I produce on AirPods Pro 2 with Studio Reference?
+
+The [0.5.0 preview](https://github.com/tigobrata/Headphone-Relay/tree/experimental-unified#studio-reference-in-live) offers an optional EQ for AirPods Pro 2 with Noise Cancellation. Try it for writing, arrangement and mix checks. Your ear tips, seal and ears affect the result. Compare a familiar track and check bass, vocals and cymbals on another system before mastering. The EQ operates on the standard Live output and in the file preview. Other Mac apps keep their usual sound.
+
+## Why is Studio Reference quieter?
+
+EQ can raise individual peaks. Relay reserves headroom and matches the original for comparison. Expect about **4.6 dB less level** than Off, depending on the mix. It uses fixed gain without compression or extra buffering. The shortest Live route skips EQ, so enabling correction can switch to standard monitoring and change latency. [See the measurements](https://github.com/tigobrata/Headphone-Relay/blob/experimental-unified/RELEASE.md#measurements).
+
+Use **Hear Original** for a matched comparison. **Hear Difference** plays the subtraction, including phase differences. Keep your volume low. The full mix or original level can return when you leave Difference, choose Off or begin recording.
+
 ## Do I need BlackHole for Firefox or other apps?
 
 No. In the unified preview, other apps can use their regular AirPods output. No virtual device or microphone permission is required for that. The older 0.4.0 experiment used a different virtual output.
