@@ -201,7 +201,7 @@ routing(){ [[ $integration == live && $pending == 0 && $selection != universal ]
 configured(){
     if [[ $integration == live ]]; then
         [[ "$(plist CFBundleShortVersionString "$dir/Live AirPods.app/Contents/Info.plist")" == 0.3.7 ]] &&
-        [[ "$(plist CFBundleVersion "$dir/Live AirPods.app/Contents/Info.plist")" == 37.17 ]] || return 1
+        [[ "$(plist CFBundleVersion "$dir/Live AirPods.app/Contents/Info.plist")" == 37.21 ]] || return 1
     fi
     (( ${installed[(Ie)$observer]} )) && platform && compatible_watcher &&
     [[ "$(/bin/sh "$automation/Payload/Policy.sh" read 2>/dev/null)" == 'false false' ]]

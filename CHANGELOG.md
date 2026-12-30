@@ -1,5 +1,35 @@
 # Version history · 0.5.0 experimental unified preview
 
+## 0.5.0 · Studio Reference · build 50.9
+
+- [Try the AirPods Pro 2 profile](README.md#studio-reference-in-live) on the standard Live output or preview a file before installing. This is the first public build with Studio Reference, Hear Original and Hear Difference.
+- Recovers 0.47 dB at 44.1 kHz and 0.49 dB at 48 kHz over the internal comparison builds. Both sides retain fixed peak headroom. The prompt explains why Off can sound louder. [Test results](RELEASE.md#measurements)
+- Includes monitor 37.21. Known previous monitors can upgrade in place. The optional profile holds standard audio until you turn it off.
+
+## 0.5.0 · Internal test · build 50.8
+
+The right button opens Studio Reference after a restart and switches between Original and Reference once enabled. Hear Difference sits directly below the comparison button. End Difference restores the side you chose. Live opening BlackHole in both directions no longer triggers a recording warning by itself.
+
+## 0.5.0 · Internal test · build 50.7
+
+Hear Difference isolates the change between Compare Original and Studio Reference. Choose Hear Reference to return. The EQ curve and comparison gains are unchanged.
+
+## 0.5.0 · Internal test · build 50.6
+
+Live can hold both sides of the same BlackHole device open. Studio Reference now keeps working on the standard output in that case. Shortest route and recording safeguards remain in place.
+
+## 0.5.0 · Internal test · build 50.5
+
+- The app explains the latency trade-off before switching from the shortest route. Cancel keeps the current route.
+- Studio Reference and its original-sound comparison both hold standard audio. Turn Studio Reference off to let Automatic use the shortest route again.
+- The checkmark waits until the previous route closes and the setup and selected pair are verified.
+
+## 0.5.0 · Internal test · build 50.4
+
+- Audition a local stereo mix outside Applications. No installer runs in the player.
+- Apply six-band model correction to the selected pair in Live with a level-compensated comparison. The shorter route can resume when correction is off.
+- The panel and monitor use a temporary session lock. No profile is saved across quits.
+
 ## 0.5.0 · Unified preview · build 50.3
 
 - The same download now targets **macOS Sonoma 14 and later on M1 and newer Macs**, including setup, Game Mode helpers and the uninstaller. [Sonoma test coverage](RELEASE.md#macos-sonoma)

@@ -1,4 +1,6 @@
-# Privacy · Headphone Relay 0.5.0 unified preview · build 50.3
+# Privacy · Headphone Relay 0.5.0 unified preview · build 50.9
+
+**Studio Reference.** The player outside Applications opens only a file you select. It keeps up to 30 seconds of decoded stereo sound in memory. It does not write or upload audio. In the installed app, an optional session lock uses a temporary numeric value derived from the selected output UID to keep correction on one pair. This value lives only in macOS file locks. The temporary file is empty. No account or network is required.
 
 For normal Mac playback, Automatic and Universal Only use the existing stereo AirPods connection. Setup installs the Game Mode helper and menu bar control. Neither BlackHole nor microphone permission is required for this. The helper can check selected audio devices and active output clients.
 

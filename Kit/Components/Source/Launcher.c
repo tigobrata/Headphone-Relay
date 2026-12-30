@@ -59,6 +59,7 @@ static char *env[8],base[PATH_MAX],scratch[PATH_MAX],resources[PATH_MAX];
 static int requested;
 static Obj statusItem,barButton,barMenu,icons[4];
 static Obj popover,miniTitle,miniState,miniPower,miniOpen;
+static bool auditionOnly;
 static bool background,quitting,reopen,wasVisible,switching;
 static int after_lower;
 static int present(const char *relative){
@@ -71,7 +72,7 @@ static int present(const char *relative){
 #define AGENT "Library/LaunchAgents/local.live-airpods-"
 #define GM "./Optional/Live AirPods Game Mode/"
 enum Action { NONE,CHECK,ON,OFF,SETUP,HANDOFF,FINISH,RECOVER,MIC,NOMIC,
-              FILTER,NOFILTER,PERMISSION,REPORT,RESET,REMOVE,HELP,DRIVER,SETTINGS,AUTOMATIC,LIVE_ONLY,ALL_APPS,NATIVE,ADD_LIVE,ADD_ONLY,RESET_NATIVE,COUNT };
+              FILTER,NOFILTER,PERMISSION,REPORT,RESET,REMOVE,HELP,DRIVER,SETTINGS,AUTOMATIC,LIVE_ONLY,ALL_APPS,NATIVE,ADD_LIVE,ADD_ONLY,RESET_NATIVE,EQ_OFF,EQ_ON,EQ_COMPARE,EQ_DIFFERENCE,COUNT };
 enum Status { LOOKING,FRESH,INCOMPLETE,READY,STOPPED,DIRECT,ERROR_STATE };
 static enum Status state=LOOKING;
 #include "automatic_ui.h" /* supplies automatic_due() and automatic_reset() */
@@ -117,6 +118,10 @@ static bool busy(void){return child>0;}
 #include "choices.h"
 static I prompt(const char *title,const char *body,const char *button,const char *alternate){
     Obj alert=N(obj("NSAlert"),"init");
+    if(window&&FN(signed char)(window,sel("isVisible"))){
+        BOOL(app,"activateIgnoringOtherApps:",1);
+        SET(window,"makeKeyAndOrderFront:",NULL);
+    }
     SET(alert,"setMessageText:",str(title));
     Obj info=str(body);if(info)SET(alert,"setInformativeText:",info);
     O(alert,"addButtonWithTitle:",str(button?button:"OK"));
@@ -127,7 +132,9 @@ static bool dialog(const char *title,const char *body,const char *button){
     return prompt(title,body,button,button?"Cancel":NULL)==1000;
 }
 static void choose(Obj self,Obj cmd,Obj sender){
-    if(!busy()&&!requested)requested=(int)FN(I)(sender,sel("tag"));
+    int action=(int)FN(I)(sender,sel("tag"));
+    bool panelAction=action==SETTINGS||(action>=EQ_OFF&&action<=EQ_DIFFERENCE);
+    if(!quitting&&!requested&&(!busy()||(job==CHECK&&panelAction)))requested=action;
 }
 static Obj menuItem(Obj parent,const char *name,int tag){
     Obj item=FN(Obj,Obj,Obj,Obj)(parent,sel("addItemWithTitle:action:keyEquivalent:"),
@@ -141,9 +148,11 @@ static Obj group(Obj parent,const char *name){
     return sub;
 }
 static void divide(Obj menu){SET(menu,"addItem:",N(cls("NSMenuItem"),"separatorItem"));}
+#include "reference_ui.h"
+static bool allow_short_with_reference(void){return !ref_held()&&automatic_allowed();}
 /* Disabled status row with no action. The checkmark appears only while active. */
 static Obj lowerRow(Obj menu){
-    Obj item=menuItem(menu,latency_ready()?"Lower latency active":lower_label(),0);
+    Obj item=menuItem(menu,ref_held()?ref_route_note():latency_ready()?"Lower latency active":lower_label(),0);
     BOOL(item,"setEnabled:",0);
     NUM(item,"setState:",latency_ready());
     return item;
@@ -167,7 +176,7 @@ static void choiceRows(Obj menu){
     divide(modes);
     const char *description=operatingMode==LIVE_ONLY?"Follows Live playback":
         operatingMode==ALL_APPS&&integrated?"Live AirPods is paused":
-        integrated?"All apps + automatic Live routing":"All apps on your AirPods";
+        ref_held()?"All apps · Standard Live audio":integrated?"All apps + automatic Live routing":"All apps on your AirPods";
     menuItem(modes,description,NONE);
     if(universal)menuItem(modes,"Game Mode can slow background work",NONE);
     if(state==READY&&live_route())lowerRow(modes);
@@ -175,12 +184,14 @@ static void choiceRows(Obj menu){
 static bool start(int op);
 static void dispatch(int op);
 static void choosePlayback(int op){
-    if(!is_mode(op)||op==operatingMode||quitting||busy()||switching||after_lower||
+    if(!is_mode(op)||op==operatingMode||ref_waiting()||quitting||busy()||switching||after_lower||
        (state!=READY&&state!=STOPPED))return;
     if(op==LIVE_ONLY&&!integrated){
         if(state==READY)dispatch(ADD_ONLY);
         return;
     }
+    if(op==AUTOMATIC&&ref_selection()&&
+       !dialog("Keep Studio Reference on?","Automatic can use Game Mode across apps. Live will stay on standard audio until you choose Studio Reference → Off.","Keep Studio Reference"))return;
     if(integrated&&op==ALL_APPS){
         if(!dialog("Pause the Live AirPods output?","Live will be silent on that output until you switch back. For normal playback, choose your AirPods in Live. That route can fall back to speakers during handoff.","Use Universal Only"))return;
     }else if(latency_running()&&!dialog("Switch to standard audio?","Pause Live first. Changing routes can briefly interrupt playback.","Use Ableton Only"))return;
@@ -201,7 +212,8 @@ static Obj infoValue(const char *key){
 static Obj versionLabel(void){
     Obj version=infoValue("CFBundleShortVersionString");
     Obj text=O(version,"stringByAppendingString:",str("  ·  "));
-    return O(text,"stringByAppendingString:",infoValue("HRReleaseChannel"));
+    Obj channel=O(text,"stringByAppendingString:",infoValue("HRReleaseChannel"));
+    return O(O(channel,"stringByAppendingString:",str("  ·  ")),"stringByAppendingString:",infoValue("CFBundleVersion"));
 }
 static Obj aboutOptions(void){
     Obj opts=N(cls("NSMutableDictionary"),"dictionary");
@@ -223,7 +235,7 @@ static Obj aboutItem(Obj menu){
     return item;
 }
 static Obj versionButton(Obj host){
-    Obj stamp=view("NSButton",(Box){14,4,328,21});
+    Obj stamp=view("NSButton",(Box){auditionOnly?36:14,4,328,21});
     BOOL(stamp,"setBordered:",0);
     Obj title=versionLabel();
     Obj attributes=N(cls("NSMutableDictionary"),"dictionary");
@@ -280,6 +292,7 @@ static void settings(void){
     Obj menu=N(O(obj("NSMenu"),"initWithTitle:",str("Settings")),"autorelease");
     if(state==READY||state==STOPPED){
         choiceRows(menu);
+        ref_menu(menu);
         if(state==READY){
             if(!integrated)menuItem(menu,"Set Up Ableton…",ADD_LIVE);
             divide(menu);
@@ -334,6 +347,29 @@ static const char *playback_status(void){
         return "Playing · Game Mode unavailable";
     return waiting;
 }
+#include "capture.h"
+/* UI only. The monitor deliberately keeps its broad capture flag for
+   routing. Check for an external reader before warning about recording.
+   Never change the audio graph or authorize a route from this hint. */
+static bool panel_capture(U bh){
+    U ps[512],count=ids(SYSTEM,'prs#',GLOBAL,ps,512);
+    if(!bh||!count)return false;
+    pid_t own=0;
+    for(U i=0;i<count;i++){
+        U p=ps[i];char name[128];
+        if(integer(p,'piri')&&!integer(p,'piro')&&targets(p,bh,INPUT)&&
+           strprop(p,'pbid',name,sizeof name)&&!strcmp(name,"local.live-airpods-stereo")){
+            own=(pid_t)integer(p,'ppid');break;
+        }
+    }
+    bool blocked=false;
+    return scan_capture(bh,own,&blocked)&&blocked;
+}
+static bool external_reader(void){
+    static bool ready;
+    if(!ready)ready=load_audio();
+    return ready&&panel_capture(source_device());
+}
 static const char *route(void){
     if(!live_route()){
         if(on_handoff())return "Paused for iPhone";
@@ -343,6 +379,7 @@ static const char *route(void){
         if(!strcmp(status,"Game Mode signal on"))return "Game Mode on · All apps";
         return status;
     }
+    if(ref_waiting())return ref_route_note();
     if(latency_running()&&(*latency_last||latency_restoring()))return latency_status();
     char path[PATH_MAX],line[640];struct stat st;
     if(snprintf(path,sizeof path,"%slive-airpods-monitor.state",scratch)>=sizeof path)return "Ready for Live";
@@ -358,10 +395,15 @@ static const char *route(void){
     char *text=line+offset;
     bool warm=strstr(line," warm=1 ")!=NULL,recording=strstr(line," capture=1")!=NULL;
     text[strcspn(text,"\r\n")]=0;
-    if(!strcmp(text,"recording direct"))return "Recording · One audio path";
+    if(!strcmp(text,"recording direct"))return ref_selection()?"Recording · Reference bypassed":"Recording · One audio path";
     if(!strcmp(text,"connecting recording"))return "Connecting for recording…";
     if(!strcmp(text,"check recording route"))return "Check recording recovery";
-    if(!strcmp(text,"playing"))return recording?"Check the recording source":warm?"Ready to resume in Live":playback_status();
+    if(ref_selection()&&!strcmp(text,"playing")){
+        if(ref_confirmed())return ref_selection()==REF_DIFFERENCE?"Difference · Original − Reference":ref_selection()==REF_PRO2?"Studio Reference · AirPods Pro 2":"Original · Comparison level";
+        if(recording&&external_reader())return "Another app is reading audio";
+        return "Reference pending · Check AirPods";
+    }
+    if(!strcmp(text,"playing"))return recording&&external_reader()?"Another app is reading audio":warm?"Ready to resume in Live":playback_status();
     if(!strcmp(text,"awaiting stereo AirPods"))return "Waiting for stereo AirPods";
     if(universal&&(!strcmp(text,"awaiting Live")||!strcmp(text,"idle, AirPods released")||
        !strcmp(text,"awaiting stereo AirPods")))return on_handoff()?"Paused for iPhone":
@@ -407,7 +449,8 @@ static void paint(void){
     BOOL(primary,"setHidden:",toggle||state==LOOKING);BOOL(primary,"setEnabled:",!wait);
     SET(primary,"setTitle:",str(state==FRESH?"Turn On…":state==INCOMPLETE?"Set Up…":state==DIRECT?"Restore…":"Check again"));
     NUM(primary,"setTag:",state==FRESH||state==INCOMPLETE?(live_files()?SETUP:NATIVE):state==DIRECT?FINISH:CHECK);
-    BOOL(gear,"setEnabled:",!wait);
+    ref_button(on,wait&&job!=CHECK);
+    BOOL(gear,"setEnabled:",!wait||job==CHECK);
     if(miniPower){
         SET(miniTitle,"setToolTip:",str(status));
         SET(miniState,"setStringValue:",str(switching||state==LOOKING?"…":toggle?name:""));
@@ -472,6 +515,10 @@ static void pollTask(void){
     if(op==CHECK){
         switching=false;
         state=read_status(rc,answer);
+        if(ref_waiting()){
+            if(!ref_resume(state==READY&&live_route()?ref_pair(destination()):0)&&!quitting)
+                dialog("Studio Reference stayed off","Check your selected AirPods and Live output before trying again.",NULL);
+        }else if(state!=READY||!live_route())ref_end();
         paint();return;
     }
     if(op==REMOVE&&!rc){quitting=true;return;}
@@ -498,6 +545,8 @@ static void pollTask(void){
 static void dispatch(int op){
     if(op<=NONE||op>=COUNT||busy())return;
     if(op==SETTINGS){settings();return;}
+    if(op==EQ_OFF||op==EQ_ON||op==EQ_COMPARE||op==EQ_DIFFERENCE){ref_choose(op);paint();return;}
+    if(op==OFF||(op==HANDOFF&&ref_waiting()))ref_end();
     if(is_mode(op)){choosePlayback(op);paint();return;}
     if(op==OFF||op==HANDOFF){lower_reset();manual_disable();}
     /* The opt-in filter runs independently of the audio clients. */
@@ -521,7 +570,7 @@ static void dispatch(int op){
         op==FINISH?"Restore audio?":op==RECOVER?"Recover the recording route?":
         (op==RESET||op==RESET_NATIVE)?"Reset setup?":"Uninstall Headphone Relay?";
     if(commands[op].action&&!dialog(title,commands[op].explanation,commands[op].action))return;
-    if(op==RESET||op==RESET_NATIVE||op==REMOVE)manual_disable(); /* only once confirmed */
+    if(op==RESET||op==RESET_NATIVE||op==REMOVE){ref_end();manual_disable();} /* only once confirmed */
     if(!start(op))dialog("Couldn’t start the change","Reopen Headphone Relay and try again.",NULL);
 }
 
@@ -536,8 +585,14 @@ static void pollLatency(void){
     }
     int follow=after_lower;after_lower=0;
     lower_reset();
-    if(quitting)return;
+    if(quitting){ref_end();return;}
+    if(ref_waiting()){
+        bool confirmed=ref_returned(result);
+        if(!confirmed&&result!=-2)
+            dialog("Studio Reference stayed off","Standard audio could not be confirmed. Check the output before retrying.",NULL);
+    }
     /* Preflight refusals and closed-route errors fall back quietly. Only a failed restore alerts. */
+    if(result==-2)ref_end();
     if(result==-2)dialog("Check the audio output","Stop playback, then choose Restore in Headphone Relay.",NULL);
     if(result!=-2&&is_mode(follow)){
         if(follow==LIVE_ONLY)manual_disable();
@@ -548,6 +603,7 @@ static void pollLatency(void){
 /* Quietly start the bundled guard. Called only from the live panel loop.
    Never activates the app or alerts. */
 static void beginLower(void){
+    if(!allow_short_with_reference())return;
     char exe[PATH_MAX];
     if(snprintf(exe,sizeof exe,"%s/../../Helpers/RouteGuard",resources)>=sizeof exe||
        !latency_start(exe,env)){
@@ -556,6 +612,15 @@ static void beginLower(void){
     after_lower=0;paint();
 }
 
+/* An AppKit pop-up runs a nested event loop. Consume its selection
+   immediately after it returns, before a periodic check can overtake it.
+   During a running status check retain the one pending choice. */
+static void dispatch_pending(void){
+    while(requested&&!quitting&&!busy()){
+        int action=requested;requested=NONE;
+        dispatch(action);
+    }
+}
 static Obj imageFile(const char *name){
     char file[PATH_MAX];
     if(snprintf(file,sizeof file,"%s/Artwork/%s.png",resources,name)>=sizeof file)return NULL;
@@ -627,6 +692,7 @@ static void dockSwitch(Obj self,Obj cmd,Obj sender){
     if((shown==OFF&&state==READY)||(shown==ON&&state==STOPPED))requested=shown;
 }
 static Obj dockMenu(Obj self,Obj cmd,Obj application){
+    if(auditionOnly)return NULL;
     Obj menu=N(N(obj("NSMenu"),"init"),"autorelease");
     BOOL(menu,"setAutoenablesItems:",0);
     if(state==READY||state==STOPPED){
@@ -678,6 +744,7 @@ static void mainMenu(void){
     }
     SET(app,"setMainMenu:",menu);
 }
+#include "audition.h"
 static int panel(void){
     if(!dlopen("/System/Library/Frameworks/AppKit.framework/AppKit",RTLD_NOW|RTLD_GLOBAL))return 3;
     cls=dlsym(RTLD_DEFAULT,"objc_getClass");sel=dlsym(RTLD_DEFAULT,"sel_registerName");
@@ -699,6 +766,7 @@ static int panel(void){
        !method(handler,sel("applicationShouldHandleReopen:hasVisibleWindows:"),(void*)reopenPanel,"c@:@c")||
        !method(handler,sel("applicationShouldTerminate:"),(void*)terminatePanel,"q@:@"))return 3;
     reg(handler);target=N(handler,"new");SET(app,"setDelegate:",target);
+    if(auditionOnly){int result=audition();N(pool,"drain");return result;}
     art[0]=imageFile("Rest");art[1]=imageFile("Active");
     tracks[0]=imageFile("Off");tracks[1]=imageFile("On");
     if(!art[0]||!art[1]||!tracks[0]||!tracks[1])return 3;
@@ -728,6 +796,12 @@ static int panel(void){
     Obj accessory=N(obj("NSTitlebarAccessoryViewController"),"init");
     NUM(accessory,"setLayoutAttribute:",2);SET(accessory,"setView:",holder);
     SET(window,"addTitlebarAccessoryViewController:",accessory);
+    refButton=button((Box){220,56,131,28},EQ_ON);
+    NUM(refButton,"setBezelStyle:",1);NUM(refButton,"setControlSize:",1);
+    SET(host,"addSubview:",refButton);
+    differenceButton=button((Box){220,26,131,28},EQ_DIFFERENCE);
+    NUM(differenceButton,"setBezelStyle:",1);NUM(differenceButton,"setControlSize:",1);
+    SET(host,"addSubview:",differenceButton);
     versionButton(host);
     mainMenu();N(app,"finishLaunching");N(window,"center");
     if(background&&!installed())return 0;
@@ -746,12 +820,14 @@ static int panel(void){
         Obj event=FN(Obj,unsigned long,Obj,Obj,signed char)(app,sel("nextEventMatchingMask:untilDate:inMode:dequeue:"),~0UL,
            FN(Obj,double)(cls("NSDate"),sel("dateWithTimeIntervalSinceNow:"),busy()||latency_running()?.055:automatic_wait(.38)),mode,1);
         if(event)SET(app,"sendEvent:",event);
-        if(requested){int action=requested;requested=NONE;dispatch(action);}
         if(busy())pollTask();
+        dispatch_pending();
         pollLatency();
         /* A CHECK keeps state READY until it finishes, so routine verification never drops it. */
         sync_universal(FN(double)(cls("NSDate"),sel("timeIntervalSinceReferenceDate")));
-        if(automatic_allowed()){
+        if(ref_waiting()&&(quitting||state!=READY||!live_route()))ref_end();
+        if(ref_selection()&&(quitting||state!=READY||!live_route()||!ref_open(&refPanel,scratch,false)))ref_end();
+        if(allow_short_with_reference()){
             lower_watch=true;
             if(automatic_due())beginLower();
         }else if(lower_watch&&(quitting||state!=READY||!useShort))lower_reset();
@@ -769,6 +845,7 @@ static int panel(void){
                     verifyAt=now+20;refresh();
                 }
                 else if(visible){
+                    ref_button(true,false);
                     Obj text=str(route());SET(detail,"setStringValue:",text);
                     if(miniTitle)SET(miniTitle,"setToolTip:",text);
                 }
@@ -777,7 +854,7 @@ static int panel(void){
         N(app,"updateWindows");N(turn,"drain");
     }
     if(lower_watch)lower_reset(); /* quit decided later in the final turn */
-    manual_disable();
+    ref_end();manual_disable();
     N(pool,"drain");return 0;
 }
 int main(int argc,char **argv){
@@ -810,6 +887,13 @@ int main(int argc,char **argv){
     if(check){
         char *args[]={"/bin/zsh","-f","./Switch.command","check",NULL};
         execve(args[0],args,env);return 7;
+    }
+    char personal[PATH_MAX];
+    if(snprintf(personal,sizeof personal,"%s/Applications/Headphone Relay.app",base)>=(int)sizeof personal)return 5;
+    if(strcmp(exe,"/Applications/Headphone Relay.app")&&strcmp(exe,personal)){
+        if(background)return 4;
+        auditionOnly=true;
+        return panel();
     }
     if(snprintf(lock,sizeof lock,"%sheadphone-relay-panel.lock",scratch)>=sizeof lock)return 2;
     int fd=open(lock,O_CREAT|O_RDONLY|O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC,0600);

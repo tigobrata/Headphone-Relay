@@ -2,6 +2,16 @@ Headphone Relay    /    Quick start
 
 Your version and release channel appear below the switch. Click that line or choose About from the app menu or Settings to see the build number.
 
+STUDIO REFERENCE   ·   PREVIEW BUILD 50.9
+
+For an optional listening test before installation, open this copy outside Applications. Select stereo AirPods Pro 2 in Mac Sound, use Noise Cancellation, turn off Spatial Audio and any other EQ, and start with low volume. Choose a stereo file, press Play and compare with Hear Original. The player reads the middle 30 seconds or the whole file if shorter. Close it before installing. This player does not change Game Mode.
+
+In Applications, use the usual Live AirPods setup. In Automatic or Ableton Only with Relay on, choose Settings → Studio Reference → AirPods Pro 2. The shortest route bypasses EQ. If it’s active, choose Switch to Standard Audio or Cancel. Correction waits for the switch to finish. Game Mode is still available. Confirm your pair. Use Hear Original and Hear Reference to compare during playback. Both use the same standard Live route and play about 4.6 dB quieter than Off to leave room for EQ peaks. The trim is fixed and adds no compression or buffering. Off returns to full unprocessed level and lets Automatic seek the shorter path again. Turn your volume down before exiting comparison or starting a recording.
+
+With Studio Reference active, choose Hear Difference in the same menu to hear the level-matched original minus the corrected signal. It includes phase changes and level matching. Keep the volume low because the full mix returns when you leave this mode or a recording interrupts it. Choose End Difference to return to the same comparison side. In the main window, Hear Difference sits directly below Hear Original or Hear Reference. The separate file preview has its own Hear Difference button.
+
+This model-specific EQ is a listening experiment. It does not measure your ears. It applies only to the selected pair, until the app quits or you switch Relay off. It leaves native app audio alone. It yields to recording protection and cannot correct the direct path. Test screen recordings separately. The preview does not load a plug-in or change any Live set.
+
 INSTALL
 
 Open the Headphone Relay ZIP and drag Headphone Relay into Applications. Launch it there. No build tools or Terminal commands are required.
@@ -10,7 +20,7 @@ This experimental build has an ad hoc signature. Apple has not verified the deve
 
 https://support.apple.com/en-us/102445
 
-SET UP ONCE   ·   HEADPHONE RELAY 0.5.0 PREVIEW   ·   BUILD 50.3
+SET UP ONCE   ·   HEADPHONE RELAY 0.5.0 PREVIEW   ·   BUILD 50.9
 
 Sonoma support is experimental. Use the latest update available for your Mac. If Core Audio cannot identify apps, the optional Ableton setup stops before changing the audio device. You can still use the normal AirPods output.
 

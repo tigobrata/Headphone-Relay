@@ -70,7 +70,7 @@ with tempfile.TemporaryDirectory(prefix="switch & user's ") as root:
     (home/'tmp').mkdir();svc=home/'svc';svc.mkdir()
     sup=home/'Library/Application Support';agents=home/'Library/LaunchAgents';agents.mkdir(parents=True)
     d=sup/'Live AirPods';exe=d/'Live AirPods.app/Contents/MacOS/LiveAirPods';put(exe,'monitor')
-    (exe.parents[1]/'Info.plist').write_bytes(plistlib.dumps({'CFBundleShortVersionString':'0.3.7','CFBundleVersion':'37.17'}))
+    (exe.parents[1]/'Info.plist').write_bytes(plistlib.dumps({'CFBundleShortVersionString':'0.3.7','CFBundleVersion':'37.21'}))
     policy=kit/'Optional/Live AirPods Game Mode/Payload/Policy.sh'
     put(policy,'#!/bin/sh\necho false false\n')
     beat=home/'tmp/live-audio-gm.state'

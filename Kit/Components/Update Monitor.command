@@ -47,7 +47,7 @@ done
 if /usr/bin/cmp -s "$bin" "$incoming/Contents/MacOS/LiveAirPods"; then print 'Already updated.'; exit 0; fi
 prior=$(/usr/bin/plutil -extract CFBundleShortVersionString raw "$dest/Contents/Info.plist")
 [[ "$prior" == (0.2.[012]|0.3.0|0.3.2|0.3.3|0.3.4|0.3.5|0.3.6) ||
-   ( "$prior" == 0.3.7 && "$(/usr/bin/shasum -a 256 < "$bin" | /usr/bin/awk '{ print $1 }')" == (d1a2f67e27dd7538afec664eee8381276d86b40703745b952d2f657e6a1a299d|82164c8155c407b4fc0b4f197fccfa9fc9c5a7bfb2a0876e6f3c5f1b19a50e21|d4ae2c42850e1a67d08d55cf1c8d6476953428af1f96b7fd7afb4dd84453964b|2edf4f2a1b65dc92eecda0b264c8244790a5b607dbc3afe8dfbcb1647df45cfe|cfd60b6b7ffe51a81dfaed7c70fc76ad0b4fa7ab1eabb9b0ba953f105f895832|f3c249173d133e2ce21b2f260321add5781ea6d1360a2ebba5c77787d5f00007) ) ]] ||
+   ( "$prior" == 0.3.7 && "$(/usr/bin/shasum -a 256 < "$bin" | /usr/bin/awk '{ print $1 }')" == (0c9fa39a95d2422fe76c7ab00476c9cf01b6a6bef9f40d8351d44eb40ba22683|973522eb59fa17fa19ecfb8fe58102958c9981105c0efbb0c4c0ce80bcc79dca|792d52fd337449a0e293fe7c5e89b63ce60b8e291981f8233939330a6b86722c|d1a2f67e27dd7538afec664eee8381276d86b40703745b952d2f657e6a1a299d|82164c8155c407b4fc0b4f197fccfa9fc9c5a7bfb2a0876e6f3c5f1b19a50e21|d4ae2c42850e1a67d08d55cf1c8d6476953428af1f96b7fd7afb4dd84453964b|2edf4f2a1b65dc92eecda0b264c8244790a5b607dbc3afe8dfbcb1647df45cfe|cfd60b6b7ffe51a81dfaed7c70fc76ad0b4fa7ab1eabb9b0ba953f105f895832|f3c249173d133e2ce21b2f260321add5781ea6d1360a2ebba5c77787d5f00007|54e73eb3424724c8ebf8bb738ccef1bbc9cd9c7c1733fe2fc020e1aeb8726d06) ) ]] ||
     err 'This monitor build is not on the upgrade list. Nothing was changed.'
 idle(){
     local first

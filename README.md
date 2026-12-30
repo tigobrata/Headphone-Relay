@@ -1,10 +1,16 @@
 # Headphone Relay 0.5.0 · Unified preview
 
-[**Download the experimental Mac app and uninstaller**](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/experimental-unified/Headphone-Relay-0.5.0-experimental-with-Uninstaller-macOS.zip) · [Setup](#set-up-once) · [On/Off](#everyday-use) · [FAQ](https://github.com/tigobrata/Headphone-Relay/blob/main/FAQ.md) · [Uninstall](#uninstall) · [Tests](RELEASE.md) · [Version history](CHANGELOG.md)
+[**Download Headphone Relay and Uninstall Headphone Relay (ZIP)**](https://raw.githubusercontent.com/tigobrata/Headphone-Relay/experimental-unified/Headphone-Relay-0.5.0-experimental-with-Uninstaller-macOS.zip)
 
-Choose your AirPods in Mac Sound. Turn on Headphone Relay once. It asks macOS for Game Mode across apps to reduce Bluetooth delay, even through pauses. Close the window and keep listening.
+**Experimental · build 50.9 · Apple silicon · macOS 14+** · [Latest stable for Ableton (0.3.6)](https://github.com/tigobrata/Headphone-Relay/tree/main) · [Changes](CHANGELOG.md)
 
-**Experimental · build 50.3.** [0.3.6 remains the latest stable download](https://github.com/tigobrata/Headphone-Relay/tree/main). This preview keeps the 37.17 audio engine. Choose **About** to check your build.
+Turn Relay on for lower Bluetooth latency across Mac apps. For Ableton Live, you can also keep one output during iPhone handoff and compare your mix through **Studio Reference** on AirPods Pro 2. This download is ad hoc signed and hasn’t been notarized by Apple.
+
+[Install](#set-up-once) · [Set up Live](#optional-ableton-setup) · [Try Studio Reference](#studio-reference-in-live) · [FAQ](https://github.com/tigobrata/Headphone-Relay/blob/main/FAQ.md)
+
+## Listen before installing
+
+Optional. Open the unzipped app **outside Applications** to try Studio Reference without installing anything. Select AirPods Pro 2 in Mac Sound, enable Noise Cancellation and turn off Spatial Audio and other EQ. Start quiet. Choose a stereo WAV or AIFF, press Play and compare up to 30 seconds from the middle. Quit the player before installing. The player leaves Game Mode alone.
 
 ## Set up once
 
@@ -18,17 +24,17 @@ You’ll need AirPods and an **Apple silicon Mac (M1 or newer) running macOS Son
 
 **What you’re approving** — Two Mac-wide settings let other games use Game Mode without focus or full screen, even while Relay is off. Game Mode can slow background work. **Settings → Maintenance → Reset Setup** restores the original values. [Battery estimates](https://github.com/tigobrata/Headphone-Relay/blob/main/FAQ.md#what-would-that-mean-over-a-workday)
 
-**Upgrading?** Pause playback and recording. Quit the old app and replace it in Applications. Choose **Set Up** if prompted. Build 50.2 keeps its saved mode. Older Live installations start in **Ableton Only** unless you enabled Universal in build 50.1. Choose **Settings → Operating Mode → Automatic** for all apps and automatic shorter routing. If you’re coming from the [0.4.0 Universal experiment](https://github.com/tigobrata/Headphone-Relay/tree/experimental-universal), remove its separate virtual output using its own uninstaller first.
+**Upgrading?** Pause playback and recording. Quit the old app and replace it in Applications. Choose **Set Up** if prompted. Upgrades from build 50.2 or newer keep the saved mode. Older Live installations start in **Ableton Only** unless you enabled Universal in build 50.1. Choose **Settings → Operating Mode → Automatic** for all apps and automatic shorter routing. If you’re coming from the [0.4.0 Universal experiment](https://github.com/tigobrata/Headphone-Relay/tree/experimental-universal), remove its separate virtual output using its own uninstaller first.
 
 **First launch.** The experimental download has an ad hoc signature and no Apple notarization. If macOS cannot verify the developer, review [Apple’s instructions](https://support.apple.com/en-us/102445). Only if you trust this copy, try opening it once, then use **System Settings → Privacy & Security → Open Anyway** if offered. Stop if macOS reports damage or malware. Leave Gatekeeper enabled.
 
 <details>
 <summary>Verify the ZIP</summary>
 
-SHA-256 of the 0.5.0 build 50.3 download
+SHA-256 of the preview ZIP · build 50.9
 
 ```text
-24efa402ff69ba0da3706d2b48e72ab0f6614451406a92191749da620e82dcee
+8bac2b6ea1876437eca02d13bb5c9c83651dd1469907da0aa102976732340e18
 ```
 
 A matching digest confirms you have the same file. See [security notes](SECURITY.md) for what it can verify.
@@ -66,6 +72,20 @@ For silent iPhone handoff and supported screen recordings, add the dedicated **L
 3. In **Live → Settings → Audio**, choose **Live AirPods (0 In, 2 Out)** as output, **48 kHz**, **512 samples** and **Main 1/2**. For playback only, choose **No Device** as input. Start at low volume.
 
 On Sonoma, Relay first checks whether Core Audio can identify which apps are using the output. If that check fails, it leaves your audio devices alone. Keep listening through the AirPods in Mac Sound and retry after updating macOS.
+
+## Studio Reference in Live
+
+This optional six-band EQ is an estimate for **AirPods Pro 2 with Noise Cancellation**. It affects the Live AirPods monitor for this session. Regular Mac audio and your Live set stay unchanged. Turn off Spatial Audio and other EQ first.
+
+1. Complete [Ableton setup](#optional-ableton-setup). Turn Relay on in **Automatic** or **Ableton Only**.
+2. Choose **Settings → Studio Reference → AirPods Pro 2**. If prompted, choose **Switch to Standard Audio**. The shortest route skips EQ. Standard audio keeps Game Mode available and can add latency.
+3. In the main window, click **Hear Original** or **Hear Reference** to switch sides. The button names what you’ll hear next. **Hear Difference** below it plays Original minus Reference, including phase changes. **End Difference** brings back the side you chose.
+
+**Why is it quieter?** Both sides play about **4.6 dB lower** than Off to leave room for EQ peaks. The exact change depends on your mix. The gain is fixed, with no compression, limiter or extra buffer. Use Hear Original for a fair comparison.
+
+**Turn the volume down before leaving comparison.** Choosing **Studio Reference → Off**, quitting or starting a supported recording can bring the full level back. Off also lets Automatic try the shortest route again. Check your recording source before an important take.
+
+The profile does not measure your ears. Check bass and bright detail on another system before a final master. [Measurements and limits](RELEASE.md#measurements) · [Profile sources](NOTICES.md#studio-reference)
 
 ## Settings
 

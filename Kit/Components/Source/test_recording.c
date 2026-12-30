@@ -6,6 +6,7 @@
 #include <assert.h>
 
 enum { BUS=2, BH, PODS, MIC, SPEAKER, LIVE_APP, RECORDER, READER, STREAM };
+static bool duplex,liveTap;
 static bool direct,capture,voice,readBH,foreign,stalled,failWrite,noList,relayStopped;
 static U selected=PODS,writes;
 static const char *pods="mock:output";
@@ -23,10 +24,14 @@ static Status graph(U d,const Address *a,U q,const void *ignored,U *size,void *o
     case 'dIn ':case 'sOut':UINT(SPEAKER);
     case 'prs#':if(noList)return -1;{U procs[]={LIVE_APP,RECORDER,READER};RETURN_BYTES(procs,sizeof procs);}
     case 'dev#':{U devs[]={BUS,BH,PODS,MIC,SPEAKER};RETURN_BYTES(devs,sizeof devs);}
-    case 'piri':UINT(d==RECORDER?capture:d==READER&&readBH);
+    case 'piri':UINT(d==LIVE_APP?duplex:d==RECORDER?capture:d==READER&&readBH);
     case 'piro':UINT(d==LIVE_APP);
     case 'ppid':UINT(100000+d);
     case 'pdv#':if(d==LIVE_APP&&a->scope==OUTPUT&&!stalled)UINT(direct?PODS:BH);
+        if(d==LIVE_APP&&duplex&&a->scope==INPUT){
+            if(liveTap){U devices[]={BH,BUS};RETURN_BYTES(devices,sizeof devices);}
+            UINT(BH);
+        }
         if(d==READER&&readBH&&a->scope==INPUT)UINT(BH);
         return -1;
     case 'pbid':if(d==LIVE_APP)OBJECT(xml("<string>com.ableton.live</string>"));
@@ -40,6 +45,7 @@ static Status graph(U d,const Address *a,U q,const void *ignored,U *size,void *o
     case 'lnam':if(d==BUS)OBJECT(xml("<string>Live AirPods</string>"));
         if(d==PODS)OBJECT(xml("<string>AirPods</string>"));
         return -1;
+    case 'atap':if(liveTap&&d==BUS)UINT(123);return -1;
     case 'tran':UINT(d==BUS?'grup':d==BH?'virt':d==SPEAKER?'bltn':'blue');
     case 'livn':UINT(1);
     case 'gone':UINT(d!=MIC||voice);
@@ -79,6 +85,18 @@ int main(void){
     assert(load_audio()&&libraries());
     AudioObjectGetPropertyData=graph;AudioObjectGetPropertyDataSize=size_of;
     AudioObjectSetPropertyData=change;
+    bool block=true;
+    assert(!scan_capture(BH,-1,&block)&&!block);
+    duplex=true;
+    assert(scan_capture(BH,-1,&block)&&!block&&other_capture(BH,-1)&&other_reader(BH,-1));
+    capture=true;assert(scan_capture(BH,-1,&block)&&block&&active_capture());capture=false;
+    readBH=true;assert(scan_capture(BH,-1,&block)&&block);readBH=false;
+    stalled=true;assert(scan_capture(BH,-1,&block)&&block);stalled=false;
+    liveTap=true;assert(scan_capture(BH,-1,&block)&&block);liveTap=false;
+    assert(scan_capture(BH,-1,&block)&&!block);
+    noList=true;assert(!scan_capture(BH,-1,&block)&&block);noList=false;
+    duplex=false;
+    puts("PASS duplex Live protects routes without bypassing EQ, replayd, second reader, tap, wrong output and missing graph block EQ");
     char name[]="recording-test.XXXXXXXX";assert(mkdtemp(name));
     Recording r={.dir=open(name,O_DIRECTORY|O_RDONLY)};
     assert(r.dir>=0);

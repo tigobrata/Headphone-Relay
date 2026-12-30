@@ -109,7 +109,7 @@ static CALLBACK(receive){
 }
 #include "source.h"
 #include "recording.h"
-static bool capturing;
+static bool capturing,blockReference=true;
 static U captureProcs[512],ncapture;
 static void watch_capture(void){
     U now[512],n=ids(SYSTEM,'prs#',GLOBAL,now,512);
@@ -118,6 +118,7 @@ static void watch_capture(void){
     for(U i=0;i<n;i++)guard(now[i],'piri',GLOBAL,true);
     memcpy(captureProcs,now,n*sizeof(U));ncapture=n;
 }
+#include "reference_sink.h"
 static CALLBACK(send_audio){
     silence(out);
     if(dev!=outID||!valid(out)){alert_fault();return 0;}
@@ -144,6 +145,12 @@ static CALLBACK(send_audio){
         missedFrames+=n-delivered;
         if(n-delivered>longestShort)longestShort=n-delivered;
     }
+    unsigned want=refWanted;
+    if(want||refDSP.mode||refDSP.progress!=refDSP.fade){
+        if(delivered<n)ref_clear(&refDSP);
+        refRendered=ref_process(&refDSP,out->b->data,delivered,want);
+        if(delivered<n)ref_clear(&refDSP);
+    }else refRendered=0;
     outputTicks++;
     return 0;
 }
@@ -174,6 +181,7 @@ static void release_out(void){
            process owns both callbacks. Its login job handles restart. */
         _exit(75);
     }
+    ref_disconnect();
     outID=0;
 }
 static void release_all(void){
@@ -219,6 +227,7 @@ static bool open_sink(U ap,U bh){
     reader_init(&cursor,first,inHz,outHz,target);
     Q onset=lastSound;
     attackUntil=standard&&!stale&&onset?onset+250000000ULL:0;
+    ref_poll(ap,blockReference,true);
     muted=false;
     if(prepared){
         if(AudioDeviceStart(ap,prepared)){
@@ -524,7 +533,7 @@ static int run(void){
         bool refresh=atomic_exchange(&dirty,false);
         U bh=source_device(),ap=destination();
         if(refresh||bh!=observedBH){watch(bh);watch_capture();}
-        if(refresh||!tick||nanos()-tick>1200000000ULL)capturing=other_capture(bh,child);
+        if(refresh||!tick||nanos()-tick>1200000000ULL)capturing=scan_capture(bh,child,&blockReference);
         U bus=find_bus();
         int state=source_state(bh);
         if(state==LIVE&&(!private_bus(bus,bh)||!integer(bus,'gone')))state=FREE;
@@ -591,6 +600,7 @@ static int run(void){
                     release_all();report("output changed");usleep(180000);continue;
                 }
             }
+            if(output.dev)ref_poll(output.dev,blockReference,false);
             report(output.dev?"playing":"idle, AirPods released");
             waitMs=output.dev?120:1200;
         }
@@ -609,6 +619,8 @@ int main(int argc,char **argv){
     if(argc==2&&!strcmp(argv[1],"--remove-output"))return manage_bus(true);
     if(argc==2&&!strcmp(argv[1],"--virtual-source"))return read_virtual();
     umask(077);
+    size_t dirLen=confstr(_CS_DARWIN_USER_TEMP_DIR,refDir,sizeof refDir);
+    if(!dirLen||dirLen>sizeof refDir)refDir[0]=0;
     const char *home=getenv("HOME");
     if(home&&home[0]=='/'&&snprintf(preference,sizeof preference,
         "%s/Library/Application Support/Live AirPods/prefer-internal-mic",home)>=(int)sizeof preference)

@@ -17,6 +17,12 @@ int main(void){
     assert(!mkdir(ADDON,0700));
     empty(ADDON "receipts");assert(installed()&&!live_files());
     empty("live-audio-gm.manual");
+    state=read_status(0,"on automatic live");
+    assert(allow_short_with_reference());
+    assert(ref_bind(400,REF_PRO2)&&!allow_short_with_reference());
+    assert(ref_bind(400,REF_ORIGINAL)&&!allow_short_with_reference());
+    ref_end();assert(allow_short_with_reference());
+    assert(!unlink("headphone-relay-reference.lock"));
     assert(read_status(0,"on ableton native")==ERROR_STATE);
     assert(read_status(0,"on automatic native junk")==ERROR_STATE);
     assert(read_status(1,"on automatic live")==ERROR_STATE);
